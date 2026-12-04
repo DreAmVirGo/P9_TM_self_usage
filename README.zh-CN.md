@@ -1,19 +1,29 @@
 <!-- readme-skill:begin hero -->
-# P9_Tampermonkey
+# P9_TM_self_usage
 
 [English](README.md) · [中文](README.zh-CN.md)
 
 供 P9 内部使用的 Tampermonkey 用户脚本集合。每个脚本放在独立文件夹中，分别安装、启用和更新。默认英文文档为 `README.md`，中文版为 `README.zh-CN.md`。
 <!-- readme-skill:end hero -->
 
+## 本 Fork 的安装与维护
+
+本仓库由 DreAmVirGo 维护，源自 [Tony 的上游项目](https://github.com/tjx0726/P9_Tampermonkey)。安装、主页及自动更新地址均使用本仓库的 `main`；历史记录和兼容性身份标识保留来源。
+
+- 已安装 Tony 版本时，必须通过本页的两个正式安装链接分别更新一次，确认 Tampermonkey 显示的新来源。仅 Fork 不会改变浏览器里已安装的更新地址。
+- 保留原有 `@name` 和 `@namespace`，以便原位更新及保留已有设置。CSV 脚本中的旧 namespace 仅是身份字符串，不是下载或网络请求地址。
+- 更新后核对版本：Royal Mail **1.1.5**、PowerTools **1.3.3**；更新及下载地址应以 `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/` 开头。若启用了自定义更新地址，也要改为对应的本仓库地址。每个插件只保留一个启用副本。
+- 上游更新不会自动合入此 Fork。先在独立分支合并、审查差异并运行测试；确认主页、安装及更新地址仍指向本仓库后，再合入 `main` 并提高版本。不要使用丢弃本地改动的强制同步。
+- 两个旧目录仅保留迁移入口，不用于新安装；它们也只指向本 Fork 的正式插件。上游安装必须先手动切换来源，不会因为本 Fork 发布而自行迁移。
+
 <!-- readme-skill:begin scripts -->
 ## 脚本目录
 
 | 脚本 | 版本 | 用途 | 安装 | 说明 |
 | --- | --- | --- | --- | --- |
-| P9 Royal Mail CSV Processor | 1.1.4 | 处理 TCGPowerTools 导出的 CSV。 | [安装脚本](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
-| P9 TCGPowerTools | 1.3.2 | Tracking 导入、可开关并按名称或速度排序的配送列、库存冷却控制、原生订单刷新、默认开启的旧版跳转保护，以及新版域名入口和设置 | [安装脚本](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
-| ~~TCG PowerTools - Stay on Legacy App~~（deprecated） | 1.2.3 迁移版 | 已由 P9 TCGPowerTools 取代；已有安装通过更新迁移 | 已禁用 — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
+| P9 Royal Mail CSV Processor | 1.1.5 | 处理 TCGPowerTools 导出的 CSV。 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
+| P9 TCGPowerTools | 1.3.3 | Tracking 导入、可开关并按名称或速度排序的配送列、库存冷却控制、原生订单刷新、默认开启的旧版跳转保护，以及新版域名入口和设置 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
+| ~~TCG PowerTools - Stay on Legacy App~~（deprecated） | 1.2.4 迁移版 | 已由 P9 TCGPowerTools 取代；已有安装通过更新迁移 | 已禁用 — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
 <!-- readme-skill:begin installation -->
@@ -44,7 +54,7 @@ flowchart TD
 ## 文件结构
 
 ```text
-P9_Tampermonkey/
+P9_TM_self_usage/
 ├── .agents/
 │   └── .gitkeep
 ├── AGENTS.md

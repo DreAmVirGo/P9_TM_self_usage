@@ -1,19 +1,29 @@
 <!-- readme-skill:begin hero -->
-# P9_Tampermonkey
+# P9_TM_self_usage
 
 [English](README.md) · [中文](README.zh-CN.md)
 
 Tampermonkey userscripts for P9's internal use. Each script lives in its own folder and is installed, enabled, and updated independently. `README.md` is the default English guide; `README.zh-CN.md` is the Chinese edition.
 <!-- readme-skill:end hero -->
 
+## Fork installation and maintenance
+
+Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/tjx0726/P9_Tampermonkey). Install, homepage, and update URLs use this repository's `main` branch. Historical attribution and compatibility identities are retained.
+
+- To switch an installed upstream copy, open each of the two canonical install links here once and confirm the source change in Tampermonkey. Forking alone does not change an installed script's update source.
+- Keep the existing `@name` and `@namespace` for in-place upgrades and saved settings. The CSV script's historical namespace is an identity string, not a download or network endpoint.
+- Verify Royal Mail **1.1.5** and PowerTools **1.3.3**, with update/download URLs beginning `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/`. Update any manually overridden update source too, and keep only one enabled copy per plugin.
+- Upstream releases are not merged automatically. Merge upstream changes on a separate branch, review the diff, run tests, and verify fork-owned installation/update URLs before merging to `main` and increasing versions. Do not force-sync by discarding fork changes.
+- The two former directories are migration endpoints only, not new-install entry points; both lead to this fork's canonical plugin. Upstream installations require the manual source switch first. Publishing here cannot redirect them automatically.
+
 <!-- readme-skill:begin scripts -->
 ## Script catalog
 
 | Script | Version | Purpose | Install | Documentation |
 | --- | --- | --- | --- | --- |
-| P9 Royal Mail CSV Processor | 1.1.4 | Process TCGPowerTools CSV export. | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
-| P9 TCGPowerTools | 1.3.2 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; new-domain launcher/settings | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
-| ~~TCG PowerTools - Stay on Legacy App~~ (deprecated) | 1.2.3 migration | Replaced by P9 TCGPowerTools; existing installations migrate through updates | Disabled — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
+| P9 Royal Mail CSV Processor | 1.1.5 | Process TCGPowerTools CSV export. | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
+| P9 TCGPowerTools | 1.3.3 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; new-domain launcher/settings | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
+| ~~TCG PowerTools - Stay on Legacy App~~ (deprecated) | 1.2.4 migration | Replaced by P9 TCGPowerTools; existing installations migrate through updates | Disabled — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
 <!-- readme-skill:begin installation -->
@@ -44,7 +54,7 @@ flowchart TD
 ## Repository structure
 
 ```text
-P9_Tampermonkey/
+P9_TM_self_usage/
 ├── .agents/
 │   └── .gitkeep
 ├── AGENTS.md

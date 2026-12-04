@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         P9 Royal Mail CSV Processor
 // @namespace    https://github.com/tjx0726/p9_cm_script
-// @version      1.1.4
+// @version      1.1.5
 // @description  Process TCGPowerTools CSV exports for Royal Mail and download a processed copy.
-// @homepageURL  https://github.com/tjx0726/P9_Tampermonkey/tree/main/royal-mail-csv
-// @updateURL    https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js
-// @downloadURL  https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js
+// @homepageURL  https://github.com/DreAmVirGo/P9_TM_self_usage/tree/main/royal-mail-csv
+// @updateURL    https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js
+// @downloadURL  https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js
 // @match        https://business.parcel.royalmail.com/*
 // @run-at       document-idle
 // @grant        none

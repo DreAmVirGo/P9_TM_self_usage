@@ -12,10 +12,10 @@ An English Tampermonkey interface for TCG PowerTools. On the legacy app it impor
 ## Installation and updates
 
 1. Install and enable [Tampermonkey](https://www.tampermonkey.net/).
-2. Open [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js) and confirm installation or update.
+2. Open [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) and confirm installation or update.
 3. Reload either supported domain and click **P9 TCGPowerTools** at the bottom right.
 
-Current version: **1.3.2**. The canonical folder is `p9-tcgpowertools`, the userscript is `p9-tcgpowertools.user.js`, and the package is `p9-tcgpowertools`. The script name and namespace are unchanged; homepage and update URLs now use the new directory. The former Raw URL retains a complete 1.2.1 migration copy so existing installations move to the new update URL. The separate **TCG PowerTools - Stay on Legacy App** script is deprecated; its old update URL now migrates existing installations to this plugin through a complete 1.2.3 copy. Tampermonkey may ask to confirm source or permission changes. Keep one merged plugin enabled if it is already installed, and disable any remaining older tracking copy. A pasted or local copy without an update source needs a one-time installation through the link above. Future checks use `main` and follow Tampermonkey settings.
+Current version: **1.3.3**. The canonical folder is `p9-tcgpowertools`, the userscript is `p9-tcgpowertools.user.js`, and the package is `p9-tcgpowertools`. The script name and namespace are unchanged; homepage and update URLs now use the new directory. The former Raw URL retains a complete 1.2.2 migration copy so existing installations move to the new update URL. The separate **TCG PowerTools - Stay on Legacy App** script is deprecated; its old update URL now migrates existing installations to this plugin through a complete 1.2.4 copy. Tampermonkey may ask to confirm source or permission changes. Keep one merged plugin enabled if it is already installed, and disable any remaining older tracking copy. A pasted or local copy without an update source needs a one-time installation through the link above. Future checks use `main` and follow Tampermonkey settings.
 
 ## Menu and use
 

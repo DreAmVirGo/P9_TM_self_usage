@@ -397,14 +397,14 @@ test('the deprecated blocker update adopts the canonical identity and future upd
     assert.equal(metadata(legacySource, name), metadata(source, name));
   }
   assert.equal(metadata(legacySource, 'name'), 'P9 TCGPowerTools');
-  assert.equal(metadata(legacySource, 'version'), '1.2.3'); // Frozen migration release, newer than all 1.0.x blocker releases.
-  assert.equal(metadata(legacySource, 'downloadURL'), 'https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js');
+  assert.equal(metadata(legacySource, 'version'), '1.2.4'); // Frozen migration release, newer than all 1.0.x blocker releases.
+  assert.equal(metadata(legacySource, 'downloadURL'), 'https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js');
 });
 
 test('the deprecated update contains the full plugin and initializes independently on both domains', () => {
   for (const origin of ['https://app.tcgpowertools.com', 'https://new.tcgpowertools.com']) {
     const r = runtime({ origin, mounted: true, scriptSource: legacySource });
-    assert.equal(r.api.version, '1.2.3');
+    assert.equal(r.api.version, '1.2.4');
     assert.equal(r.api.preferences().stayOnLegacy, true);
     assert.equal(typeof r.api.refreshOrders, 'function');
     assert.equal(typeof r.api.refreshStock, 'function');

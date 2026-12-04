@@ -2,6 +2,20 @@
 
 Versions are tracked separately for each userscript. Update checks use the `@version` in the userscript header.
 
+## 2026-12-04
+
+### P9 Royal Mail CSV Processor — 1.1.5
+
+- Move installation, homepage and automatic update URLs to DreAmVirGo/P9_TM_self_usage. Preserve script identity and processing rules for in-place upgrades.
+
+### P9 TCGPowerTools — 1.3.3
+
+- Move homepage and update/download URLs to this fork. Keep existing identity, preferences, runtime guards and order/stock behavior. Update bilingual installation guides with a manual source-switch checklist and upstream merge guidance.
+
+### P9 TCGPowerTools — migration endpoints 1.2.2 and 1.2.4
+
+- Redirect both retained migration copies to this fork's canonical plugin, increasing metadata/runtime versions without changing their implementations. Correct fork migration guidance; upstream installations do not switch sources automatically. Retain historical upstream attribution below.
+
 ## 2026-12-03
 
 ### P9 TCGPowerTools — 1.3.2

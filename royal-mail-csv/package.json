@@ -1,6 +1,6 @@
 {
   "name": "p9-royal-mail-csv",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "private": true,
   "description": "A self-contained Tampermonkey processor for TCGPowerTools CSV exports to Royal Mail.",
   "scripts": {

@@ -3,9 +3,9 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-Adds a **Process CSV** button to the bottom-right corner of [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) to process and download TCGPowerTools CSV exports in your browser. Current version: **1.1.4**. The script's interface is in English.
+Adds a **Process CSV** button to the bottom-right corner of [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) to process and download TCGPowerTools CSV exports in your browser. Current version: **1.1.5**. The script's interface is in English.
 
-[Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) · [Source](royal-mail-csv.user.js) · [Changelog](../CHANGELOG.md) · [Script catalog](../README.md)
+[Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) · [Source](royal-mail-csv.user.js) · [Changelog](../CHANGELOG.md) · [Script catalog](../README.md)
 <!-- readme-skill:end hero -->
 
 <!-- readme-skill:begin installation -->

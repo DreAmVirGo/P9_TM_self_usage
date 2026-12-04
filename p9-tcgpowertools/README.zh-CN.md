@@ -12,10 +12,10 @@
 ## 安装与更新
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
-2. 打开[安装脚本](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js)，确认安装或更新。
+2. 打开[安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js)，确认安装或更新。
 3. 刷新任一支持的域名，点击右下角 **P9 TCGPowerTools**。
 
-当前版本：**1.3.2**。主目录为 `p9-tcgpowertools`，脚本文件为 `p9-tcgpowertools.user.js`，包名为 `p9-tcgpowertools`。脚本名称和 namespace 保持不变；主页及更新地址已切换到新目录。旧 Raw 地址保留完整的 1.2.1 迁移副本，已有安装更新后会跟随新地址。独立 **TCG PowerTools - Stay on Legacy App** 脚本已 deprecated，旧更新地址现通过完整的 1.2.3 副本将已有安装迁移至本插件；Tampermonkey 可能要求确认来源或权限变化。已安装合并插件时只保留一个启用副本，并停用仍存在的旧 tracking 副本。没有更新来源的粘贴或本地副本需通过上方链接安装一次，之后按 Tampermonkey 本地设置从 `main` 检查更新。
+当前版本：**1.3.3**。主目录为 `p9-tcgpowertools`，脚本文件为 `p9-tcgpowertools.user.js`，包名为 `p9-tcgpowertools`。脚本名称和 namespace 保持不变；主页及更新地址已切换到新目录。旧 Raw 地址保留完整的 1.2.2 迁移副本，已有安装更新后会跟随新地址。独立 **TCG PowerTools - Stay on Legacy App** 脚本已 deprecated，旧更新地址现通过完整的 1.2.4 副本将已有安装迁移至本插件；Tampermonkey 可能要求确认来源或权限变化。已安装合并插件时只保留一个启用副本，并停用仍存在的旧 tracking 副本。没有更新来源的粘贴或本地副本需通过上方链接安装一次，之后按 Tampermonkey 本地设置从 `main` 检查更新。
 
 ## 菜单与使用
 

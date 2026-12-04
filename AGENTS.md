@@ -6,6 +6,8 @@ These instructions apply throughout this repository.
 
 This repository contains Tampermonkey userscripts for P9's internal use.
 
+This fork is maintained in `DreAmVirGo/P9_TM_self_usage`. All active installation, homepage, update and download links must use this fork. Upstream attribution in historical records and the existing compatibility namespaces are intentional; do not treat them as active update sources. When merging upstream changes, retain fork-owned URLs, review the diff and run the existing checks before publishing. Do not discard fork changes with a forced synchronization.
+
 The `.agents/` directory is reserved for shared agent resources and supporting instructions.
 
 ## Script structure
