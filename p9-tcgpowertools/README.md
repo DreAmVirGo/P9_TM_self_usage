@@ -7,7 +7,7 @@ An English Tampermonkey interface for TCG PowerTools. On the legacy app it impor
 | Domain | Available features |
 | --- | --- |
 | `app.tcgpowertools.com` | Tracking import, sortable shipping column, stock cooldown control, native order refresh, and legacy redirect protection |
-| `new.tcgpowertools.com` | Plugin launcher and shared Settings only; stock and tracking actions are disabled |
+| `new.tcgpowertools.com` | Draggable launcher, version switch and shared Settings; only Listing & Appraisal and Exports sidebar entries enabled; stock and tracking actions disabled |
 
 ## Installation and updates
 
@@ -15,7 +15,14 @@ An English Tampermonkey interface for TCG PowerTools. On the legacy app it impor
 2. Open [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) and confirm installation or update.
 3. Reload either supported domain and click **P9 TCGPowerTools** at the bottom right.
 
-Current version: **1.3.3**. The canonical folder is `p9-tcgpowertools`, the userscript is `p9-tcgpowertools.user.js`, and the package is `p9-tcgpowertools`. The script name and namespace are unchanged; homepage and update URLs now use the new directory. The former Raw URL retains a complete 1.2.2 migration copy so existing installations move to the new update URL. The separate **TCG PowerTools - Stay on Legacy App** script is deprecated; its old update URL now migrates existing installations to this plugin through a complete 1.2.4 copy. Tampermonkey may ask to confirm source or permission changes. Keep one merged plugin enabled if it is already installed, and disable any remaining older tracking copy. A pasted or local copy without an update source needs a one-time installation through the link above. Future checks use `main` and follow Tampermonkey settings.
+Current version: **1.4.0**. The canonical folder is `p9-tcgpowertools`, the userscript is `p9-tcgpowertools.user.js`, and the package is `p9-tcgpowertools`. The script name and namespace are unchanged; homepage and update URLs now use the new directory. The former Raw URL retains a complete 1.2.2 migration copy so existing installations move to the new update URL. The separate **TCG PowerTools - Stay on Legacy App** script is deprecated; its old update URL now migrates existing installations to this plugin through a complete 1.2.4 copy. Tampermonkey may ask to confirm source or permission changes. Keep one merged plugin enabled if it is already installed, and disable any remaining older tracking copy. A pasted or local copy without an update source needs a one-time installation through the link above. Future checks use `main` and follow Tampermonkey settings.
+
+## New-app sidebar and draggable buttons
+
+- On the new app, only **Listing & Appraisal** and **Exports** sidebar entries remain enabled. Price Settings, My Inventory, Orders, Taxation and other sidebar entries are dimmed and blocked for clicks, middle clicks and Enter/Space activation, including after SPA rerenders. Direct new-app URLs for `/pricing-settings`, `/stock-pricing`, `/orders`, `/taxation`, `/account` and `/inventoryTransactions` (including subpaths) return to `https://new.tcgpowertools.com/`. The guard covers initial loading, Navigation API transitions, SPA history updates, and browser-history restoration. It is a browser navigation guard, not server access control. Legacy navigation and new-app home, Listing, Exports and authentication routes remain available.
+- **Switch to New / Switch to Legacy** opens the other domain's homepage in the current tab: `https://new.tcgpowertools.com/` or `https://app.tcgpowertools.com/`. It does not copy paths, query parameters or login tokens, or save unsaved site edits. Switching is disabled while the plugin reads/saves a batch or refreshes stock.
+- Both the switch and the original **P9 TCGPowerTools** launcher support mouse/touch dragging. Movement of at least 6 pixels counts as a drag; release does not activate the button. Ordinary clicks retain their actions.
+- Each button saves its position independently in Tampermonkey storage, shared across both domains in that browser installation; fallback localStorage is per-domain. Buttons are clamped into view on resize. Saving a position does not move buttons in other already-open tabs.
 
 ## Menu and use
 
@@ -103,9 +110,9 @@ npm run check
 npm test
 ```
 
-The suite has 66 dependency-free checks and three optional PDF integration checks. It covers both reference formats, matching and safe saves, native order refresh, default redirect protection, cross-domain preferences, cooldown unlock/restoration, native single-flight refresh, userscript isolation, inaccessible third-party exports, and deprecated-blocker migration and copy coexistence. Mounted-interface checks cover opening menus on supported routes, reopening after stock refresh, and synchronizing cooldown controls during SPA navigation without polling. Mixed-label regressions cover page isolation, normal untracked skips, preserved existing tracking, genuine conflicts, and rejecting empty writes. Shipping-column checks cover abbreviation variants, the three-mode sort cycle, the requested speed order, full-dataset virtualization, native callbacks, existing-column reuse, and excluding article grids. Setting checks cover default-on behavior, immediate native-table and sort restoration, preserved selection/filters, saved preferences, and cross-tab synchronization.
+The suite has 76 dependency-free checks and three optional PDF integration checks. It covers both reference formats, matching and safe saves, native order refresh, default redirect protection, cross-domain preferences, cooldown unlock/restoration, native single-flight refresh, userscript isolation, inaccessible third-party exports, and deprecated-blocker migration and copy coexistence. Mounted-interface checks cover opening menus on supported routes, reopening after stock refresh, and synchronizing cooldown controls during SPA navigation without polling. Mixed-label regressions cover page isolation, normal untracked skips, preserved existing tracking, genuine conflicts, and rejecting empty writes. Shipping-column checks cover abbreviation variants, the three-mode sort cycle, the requested speed order, full-dataset virtualization, native callbacks, existing-column reuse, and excluding article grids. Setting checks cover default-on behavior, immediate native-table and sort restoration, preserved selection/filters, saved preferences, and cross-tab synchronization.
 
-Real PDFs and independently checked expected records stay outside this public repository. Each expectations file is a JSON array of `{ page, orderCode, cardmarketOrderId, trackingNumber, error }`. Supply all three PDFs and their private expectation files to run all 69 checks:
+Real PDFs and independently checked expected records stay outside this public repository. Each expectations file is a JSON array of `{ page, orderCode, cardmarketOrderId, trackingNumber, error }`. Supply all three PDFs and their private expectation files to run all 79 checks:
 
 ```sh
 LABEL_PDF='/private/path/combined-label.pdf' LABEL_EXPECTATIONS='/private/path/combined-expected.json' SPLIT_LABEL_PDF='/private/path/split-label.pdf' SPLIT_LABEL_EXPECTATIONS='/private/path/split-expected.json' MIXED_LABEL_PDF='/private/path/mixed-labels.pdf' MIXED_LABEL_EXPECTATIONS='/private/path/mixed-expected.json' PDFJS_MODULE='/absolute/path/to/pdfjs-dist/legacy/build/pdf.mjs' npm test
@@ -114,6 +121,8 @@ LABEL_PDF='/private/path/combined-label.pdf' LABEL_EXPECTATIONS='/private/path/c
 Without the corresponding PDF variable, that integration check is skipped. The public unit tests contain fictional identifiers; actual labels, account records, screenshots, and account-specific fixture generators are excluded.
 
 On 2026-11-19, both the original five-page export and a newly generated split-format Royal Mail label passed local PDF.js extraction. Tabbit and Tampermonkey browser uploads verified the English menu and extracted fields. Earlier five-order save/readback tests restored the original tracking afterward. Packed/sent refresh was checked with simulated requests without changing shipping statuses.
+
+On 2026-12-04, fork version 1.4.0 was temporarily loaded in a separate Tabbit tab. Click, middle-click, keyboard and outer-link activation of restricted entries were blocked; Listing/Exports worked; both buttons dragged without activation and restored their positions on reload; switching between both domains passed. Cold-opening all six restricted URLs and SPA pushState/replaceState returned home, while legacy Orders remained accessible. No order or stock changes were submitted.
 
 ## Disable
 

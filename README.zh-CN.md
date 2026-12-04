@@ -12,7 +12,7 @@
 
 - 已安装 Tony 版本时，必须通过本页的两个正式安装链接分别更新一次，确认 Tampermonkey 显示的新来源。仅 Fork 不会改变浏览器里已安装的更新地址。
 - 保留原有 `@name` 和 `@namespace`，以便原位更新及保留已有设置。CSV 脚本中的旧 namespace 仅是身份字符串，不是下载或网络请求地址。
-- 更新后核对版本：Royal Mail **1.1.5**、PowerTools **1.3.3**；更新及下载地址应以 `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/` 开头。若启用了自定义更新地址，也要改为对应的本仓库地址。每个插件只保留一个启用副本。
+- 更新后核对版本：Royal Mail **1.1.5**、PowerTools **1.4.0**；更新及下载地址应以 `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/` 开头。若启用了自定义更新地址，也要改为对应的本仓库地址。每个插件只保留一个启用副本。
 - 上游更新不会自动合入此 Fork。先在独立分支合并、审查差异并运行测试；确认主页、安装及更新地址仍指向本仓库后，再合入 `main` 并提高版本。不要使用丢弃本地改动的强制同步。
 - 两个旧目录仅保留迁移入口，不用于新安装；它们也只指向本 Fork 的正式插件。上游安装必须先手动切换来源，不会因为本 Fork 发布而自行迁移。
 
@@ -22,7 +22,7 @@
 | 脚本 | 版本 | 用途 | 安装 | 说明 |
 | --- | --- | --- | --- | --- |
 | P9 Royal Mail CSV Processor | 1.1.5 | 处理 TCGPowerTools 导出的 CSV。 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
-| P9 TCGPowerTools | 1.3.3 | Tracking 导入、可开关并按名称或速度排序的配送列、库存冷却控制、原生订单刷新、默认开启的旧版跳转保护，以及新版域名入口和设置 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
+| P9 TCGPowerTools | 1.4.0 | Tracking 导入、可开关并按名称或速度排序的配送列、库存冷却控制、原生订单刷新、默认开启的旧版跳转保护，以及可拖动入口、新旧版切换和新版侧栏限制 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
 | ~~TCG PowerTools - Stay on Legacy App~~（deprecated） | 1.2.4 迁移版 | 已由 P9 TCGPowerTools 取代；已有安装通过更新迁移 | 已禁用 — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
@@ -35,7 +35,7 @@
 
 已有手动粘贴或从本地地址安装、没有更新来源的脚本时，需要通过上方对应链接安装一次本仓库版本，以保存更新地址。若提示更新现有脚本，确认更新；安装后检查每个脚本只保留一个启用的副本。
 
-**Stay on Legacy App** 已 deprecated，新安装链接已禁用。已有安装通过保留的迁移地址更新为 **P9 TCGPowerTools**，随后跟随正式插件更新地址；如 Tampermonkey 提示来源或权限变化，请确认更新。已安装合并插件时只保留一个启用副本，并停用仍存在的旧名称 tracking 导入器。合并插件默认开启旧版跳转保护。在 `new.tcgpowertools.com` 当前仅提供入口和共享设置，库存及 tracking 操作保持禁用。
+**Stay on Legacy App** 已 deprecated，新安装链接已禁用。已有安装通过保留的迁移地址更新为 **P9 TCGPowerTools**，随后跟随正式插件更新地址；如 Tampermonkey 提示来源或权限变化，请确认更新。已安装合并插件时只保留一个启用副本，并停用仍存在的旧名称 tracking 导入器。合并插件默认开启旧版跳转保护。在 `new.tcgpowertools.com` 仅允许使用 Listing & Appraisal 和 Exports 侧栏入口；提供可拖动入口、新旧版切换和共享设置，库存及 tracking 操作保持禁用。
 
 插件的主目录和文件现统一为 `p9-tcgpowertools/p9-tcgpowertools.user.js`。旧更新地址保留迁移副本；已有安装完成一次更新后，后续从新地址检查更新。
 
@@ -86,6 +86,7 @@ P9_TM_self_usage/
     └── test/
         ├── importer.test.cjs
         ├── refresh.test.cjs
+        ├── navigation.test.cjs
         ├── shipping.test.cjs
         ├── pdf-sample.test.cjs
         └── tools.test.cjs

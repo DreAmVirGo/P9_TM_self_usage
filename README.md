@@ -12,7 +12,7 @@ Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/
 
 - To switch an installed upstream copy, open each of the two canonical install links here once and confirm the source change in Tampermonkey. Forking alone does not change an installed script's update source.
 - Keep the existing `@name` and `@namespace` for in-place upgrades and saved settings. The CSV script's historical namespace is an identity string, not a download or network endpoint.
-- Verify Royal Mail **1.1.5** and PowerTools **1.3.3**, with update/download URLs beginning `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/`. Update any manually overridden update source too, and keep only one enabled copy per plugin.
+- Verify Royal Mail **1.1.5** and PowerTools **1.4.0**, with update/download URLs beginning `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/`. Update any manually overridden update source too, and keep only one enabled copy per plugin.
 - Upstream releases are not merged automatically. Merge upstream changes on a separate branch, review the diff, run tests, and verify fork-owned installation/update URLs before merging to `main` and increasing versions. Do not force-sync by discarding fork changes.
 - The two former directories are migration endpoints only, not new-install entry points; both lead to this fork's canonical plugin. Upstream installations require the manual source switch first. Publishing here cannot redirect them automatically.
 
@@ -22,7 +22,7 @@ Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/
 | Script | Version | Purpose | Install | Documentation |
 | --- | --- | --- | --- | --- |
 | P9 Royal Mail CSV Processor | 1.1.5 | Process TCGPowerTools CSV export. | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
-| P9 TCGPowerTools | 1.3.3 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; new-domain launcher/settings | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
+| P9 TCGPowerTools | 1.4.0 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; draggable launcher/version switch and restricted new-domain sidebar | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
 | ~~TCG PowerTools - Stay on Legacy App~~ (deprecated) | 1.2.4 migration | Replaced by P9 TCGPowerTools; existing installations migrate through updates | Disabled — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
@@ -35,7 +35,7 @@ Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/
 
 If you previously installed a script by copying its source or from a local URL without an update source, install this repository's version once through the relevant link above to register its update URLs. Confirm an update if prompted, and keep only one enabled copy of each script.
 
-**Stay on Legacy App** is deprecated and its new-install link is disabled. Existing installations update to **P9 TCGPowerTools** through the retained migration URL, then follow the canonical plugin update URL. Allow any Tampermonkey source/permission confirmation. Keep one enabled copy if the merged plugin is already installed, and disable any remaining old-name tracking importer. The merged plugin includes default-on legacy redirect protection. On `new.tcgpowertools.com`, it currently provides the launcher and shared settings only; stock and tracking actions remain disabled.
+**Stay on Legacy App** is deprecated and its new-install link is disabled. Existing installations update to **P9 TCGPowerTools** through the retained migration URL, then follow the canonical plugin update URL. Allow any Tampermonkey source/permission confirmation. Keep one enabled copy if the merged plugin is already installed, and disable any remaining old-name tracking importer. The merged plugin includes default-on legacy redirect protection. On `new.tcgpowertools.com`, only Listing & Appraisal and Exports sidebar entries are enabled. The draggable launcher, version switch and shared settings are available; stock and tracking actions remain disabled.
 
 The canonical folder and file are now `p9-tcgpowertools/p9-tcgpowertools.user.js`. The former update URL retains a migration copy; existing installations switch to the new URL after updating once.
 
@@ -86,6 +86,7 @@ P9_TM_self_usage/
     └── test/
         ├── importer.test.cjs
         ├── refresh.test.cjs
+        ├── navigation.test.cjs
         ├── shipping.test.cjs
         ├── pdf-sample.test.cjs
         └── tools.test.cjs

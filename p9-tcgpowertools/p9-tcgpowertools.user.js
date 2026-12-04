@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         P9 TCGPowerTools
 // @namespace    local.p9.tcgpowertools
-// @version      1.3.3
+// @version      1.4.0
 // @description  P9 tools for TCG PowerTools: label tracking import, sortable shipping column, stock cooldown control, native refresh, and legacy redirect protection.
 // @homepageURL  https://github.com/DreAmVirGo/P9_TM_self_usage/tree/main/p9-tcgpowertools
 // @match        https://app.tcgpowertools.com/*
@@ -20,7 +20,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.3.3';
+  const VERSION = '1.4.0';
   const TOOL_NAME = 'P9 TCGPowerTools';
   const AUTO_REFRESH_KEY = 'p9.tcg.tracking.autoRefresh';
   const STOCK_COOLDOWN_KEY = 'p9.tcg.tools.stockCooldownBypass';
@@ -209,6 +209,82 @@
     } catch { return false; }
   }
 
+  function isRestrictedNewRoute(url) {
+    try {
+      const target = new URL(url, NEW_ORIGIN);
+      let pathname = target.pathname;
+      try { pathname = decodeURIComponent(pathname); } catch { /* Match the original path if it has malformed escapes. */ }
+      return target.origin === NEW_ORIGIN && /^\/+(pricing-settings|stock-pricing|orders|taxation|account|inventoryTransactions)(?:\/|$)/i.test(pathname);
+    } catch { return false; }
+  }
+
+  function restrictNewSidebarItem(url) {
+    try {
+      const target = new URL(url, NEW_ORIGIN);
+      return target.origin === NEW_ORIGIN && !/^\/(listing-and-appraisal|exports)\/?$/.test(target.pathname);
+    } catch { return true; }
+  }
+
+  function makeDraggable(button, { read, save, viewport, events, defer = setTimeout }) {
+    let drag;
+    let suppressClick = false;
+    const place = (x, y) => {
+      const bounds = button.getBoundingClientRect();
+      const size = viewport();
+      const position = {
+        x: Math.max(0, Math.min(x, Math.max(0, size.width - bounds.width))),
+        y: Math.max(0, Math.min(y, Math.max(0, size.height - bounds.height))),
+      };
+      Object.assign(button.style, { left: `${position.x}px`, top: `${position.y}px`, right: 'auto', bottom: 'auto' });
+      return position;
+    };
+    let stored;
+    try { stored = read(); } catch { /* A blocked store must not break the launcher. */ }
+    if (stored && Number.isFinite(stored.x) && Number.isFinite(stored.y)) place(stored.x, stored.y);
+    else {
+      const rect = button.getBoundingClientRect();
+      place(rect.left, rect.top);
+    }
+    button.addEventListener('click', (event) => {
+      if (!suppressClick) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.isPrimary === false || drag) return;
+      const rect = button.getBoundingClientRect();
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+      suppressClick = false;
+      button.setPointerCapture?.(event.pointerId);
+    });
+    button.addEventListener('pointermove', (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+      drag.moved = true;
+      suppressClick = true;
+      event.preventDefault();
+      place(drag.left + dx, drag.top + dy);
+    });
+    const finish = (event) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      if (drag.moved) {
+        const rect = button.getBoundingClientRect();
+        try { save({ x: rect.left, y: rect.top }); } catch { /* Dragging still works without storage. */ }
+      }
+      drag = null;
+      if (button.hasPointerCapture?.(event.pointerId)) button.releasePointerCapture(event.pointerId);
+      // Native click follows pointerup synchronously; it must not activate a dragged button.
+      defer(() => { suppressClick = false; }, 0);
+    };
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, finish);
+    events.addEventListener('resize', () => {
+      const rect = button.getBoundingClientRect();
+      place(rect.left, rect.top);
+    });
+  }
+
   function nativeStockHandler(button) {
     // Read only the DOM button's bound React event props. Do not traverse fibers
     // or change feature flags: the original callback owns fetching, confirmation,
@@ -301,7 +377,7 @@
     return next;
   }
 
-  const core = { normalizeTracking, parseLabelText, extractPdf, matchLabels, saveTracking, verifySaved, isOrderMutation, isLegacyRedirect, nativeStockHandler, shippingMethodInfo, sortShippingOrders, orderShippingTableProps };
+  const core = { normalizeTracking, parseLabelText, extractPdf, matchLabels, saveTracking, verifySaved, isOrderMutation, isLegacyRedirect, isRestrictedNewRoute, restrictNewSidebarItem, makeDraggable, nativeStockHandler, shippingMethodInfo, sortShippingOrders, orderShippingTableProps };
   if (typeof module === 'object' && module.exports) {
     module.exports = core;
     return;
@@ -309,6 +385,40 @@
   const page = typeof unsafeWindow === 'object' && unsafeWindow ? unsafeWindow : window;
   if (page.top !== page.self || ![LEGACY_ORIGIN, NEW_ORIGIN].includes(location.origin)) return;
   if (page.P9TCGPowerTools || page.P9TrackingImporter) return;
+
+  function returnNewAppHome() {
+    if (location.origin !== NEW_ORIGIN || !isRestrictedNewRoute(`${location.origin}${location.pathname}`)) return false;
+    page.location.replace(`${NEW_ORIGIN}/`);
+    return true;
+  }
+
+  // Run before mounting or attaching order/stock hooks on a directly opened restricted URL.
+  if (returnNewAppHome()) return;
+
+  if (location.origin === NEW_ORIGIN) {
+    page.navigation?.addEventListener('navigate', (event) => {
+      if (!isRestrictedNewRoute(event.destination?.url)) return;
+      if (event.cancelable) event.preventDefault();
+      page.location.replace(`${NEW_ORIGIN}/`);
+    });
+    // Cover SPA routers and browsers without the Navigation API as well.
+    for (const method of ['pushState', 'replaceState']) {
+      const native = page.history?.[method];
+      if (typeof native !== 'function') continue;
+      page.history[method] = function (...args) {
+        let target;
+        try { target = args[2] == null ? '' : new URL(args[2], `${location.origin}${location.pathname}`).href; } catch { /* Preserve native validation below. */ }
+        if (target && isRestrictedNewRoute(target)) {
+          page.location.replace(`${NEW_ORIGIN}/`);
+          return;
+        }
+        return native.apply(this, args);
+      };
+    }
+    page.addEventListener('popstate', returnNewAppHome);
+    page.addEventListener('pageshow', returnNewAppHome);
+    page.navigation?.addEventListener('navigatesuccess', returnNewAppHome);
+  }
 
   let host;
   let ui;
@@ -400,6 +510,41 @@
     if (event.cancelable) event.preventDefault();
     else console.warn('[P9 TCGPowerTools] The automatic redirect was not cancelable.');
   });
+
+  // Capture before React's delegated handlers, including keyboard and middle clicks.
+  function blockedNewControl(target) {
+    const element = target?.closest ? target : target?.parentElement;
+    const item = element?.closest?.('.sidebar-list-item');
+    const anchor = element?.closest?.('a');
+    if (item) return restrictNewSidebarItem(item.getAttribute('data-testid') || anchor?.getAttribute('href') || '');
+    return !!anchor && isRestrictedNewRoute(anchor.getAttribute('data-p9-restricted-route') || anchor.getAttribute('href'));
+  }
+
+  if (location.origin === NEW_ORIGIN) {
+    for (const type of ['click', 'auxclick', 'keydown']) document.addEventListener(type, (event) => {
+      if (type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
+      if (!blockedNewControl(event.target)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+
+  function syncNewSidebar() {
+    if (location.origin !== NEW_ORIGIN) return;
+    for (const item of document.querySelectorAll('.sidebar-list-item')) {
+      const anchor = item.closest('a');
+      const route = item.getAttribute('data-testid') || anchor?.getAttribute('data-p9-restricted-route') || anchor?.getAttribute('href') || '';
+      if (!restrictNewSidebarItem(route)) continue;
+      if (anchor && anchor.getAttribute('data-p9-restricted-route') !== route) anchor.setAttribute('data-p9-restricted-route', route);
+      for (const element of [item, anchor].filter(Boolean)) {
+        const attrs = { 'aria-disabled': 'true', tabindex: '-1', title: 'Use the legacy app for this section. Only Listing & Appraisal and Exports are enabled here.' };
+        for (const [key, value] of Object.entries(attrs)) if (element.getAttribute(key) !== value) element.setAttribute(key, value);
+        if (element.style.cursor !== 'not-allowed') element.style.cursor = 'not-allowed';
+      }
+      if (item.style.opacity !== '0.45') item.style.opacity = '0.45';
+      if (anchor?.hasAttribute('href')) anchor.removeAttribute('href');
+    }
+  }
 
   function status(message, error = false) {
     statusText = message;
@@ -771,6 +916,7 @@
     ui.querySelector('#refresh').disabled = busy;
     ui.querySelector('#stop').hidden = !applying;
     ui.querySelector('#close').disabled = busy || stockBusy;
+    ui.querySelector('#switch-app').disabled = busy || stockBusy;
     ui.querySelector('#back').disabled = busy || stockBusy;
     ui.querySelector('#menu-stock').disabled = location.origin !== LEGACY_ORIGIN || busy || stockBusy;
     ui.querySelector('#summary').textContent = rows.length
@@ -878,7 +1024,8 @@
         :host{all:initial;font:14px/1.5 system-ui,-apple-system,sans-serif;color:#18232d}
         *{box-sizing:border-box}button,input{font:inherit}button{cursor:pointer;border:1px solid #c4cdd6;border-radius:6px;background:#fff;color:#17364d;padding:8px 13px}
         button:hover{background:#edf4f9}button:disabled{opacity:.5;cursor:default}.primary,#launch{background:#006a98;color:#fff;border-color:#006a98}
-        #launch{position:fixed;right:100px;bottom:22px;z-index:2147483000;box-shadow:0 3px 12px #0003;padding:11px 18px;font-weight:600}
+        #launch,#switch-app{position:fixed;right:100px;bottom:22px;z-index:2147483000;box-shadow:0 3px 12px #0003;padding:11px 18px;font-weight:600;touch-action:none;user-select:none;max-width:calc(100vw - 8px)}
+        #switch-app{bottom:78px;background:#fff;color:#006a98;border-color:#006a98}
         dialog{color:#18232d;background:#fff;border:1px solid #c4cdd6;border-radius:10px;padding:22px;width:min(1140px,94vw);max-height:90vh;box-shadow:0 16px 70px #0004}
         dialog[data-view="menu"],dialog[data-view="settings"]{width:min(500px,94vw)}
         dialog::backdrop{background:#10233480}h2{font-size:20px;margin:0}p{margin:8px 0 15px}.muted{color:#5e6d79}.toolbar,.head,.footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.head{justify-content:space-between;margin-bottom:8px}
@@ -893,6 +1040,7 @@
         #settings-status{margin-bottom:0;font-size:12px}
       </style>
       <button id="launch" type="button">${TOOL_NAME}</button>
+      <button id="switch-app" type="button">${location.origin === NEW_ORIGIN ? 'Switch to Legacy' : 'Switch to New'}</button>
       <dialog aria-labelledby="title" data-view="menu">
         <div class="head"><div><button id="back" type="button" hidden>← Back to Menu</button><h2 id="title">${TOOL_NAME}</h2></div><button id="close" type="button" aria-label="Close">×</button></div>
         <section id="menu-view">
@@ -914,7 +1062,7 @@
           <small>Tracking is saved through the site's original actions and verified by reloading orders. Importing tracking does not change packed or sent statuses.</small>
         </section>
         <section id="settings-view" hidden>
-          <p id="new-domain-note" class="muted" hidden>The new domain currently supports the launcher and shared settings only. Stock and tracking actions remain disabled here.</p>
+          <p id="new-domain-note" class="muted" hidden>Only Listing & Appraisal and Exports are enabled in the new sidebar. Switch to Legacy for other sections. Stock and tracking tools remain disabled here.</p>
           <label class="setting"><input id="stay-legacy" type="checkbox"><span>Stay on Legacy App<small>Block automatic navigation from the legacy app to the new app's login-redirect page. Enabled by default; takes effect immediately on open legacy tabs.</small></span></label>
           <label class="setting"><input id="stock-cooldown" type="checkbox"><span>Allow stock refresh during cooldown<small>Unlock the native Refresh Stock button on the legacy Your Stock page. Uses the site's own loading, confirmation and error handling. Disabled by default.</small></span></label>
           <p id="stock-status" class="muted" role="status" aria-live="polite"></p>
@@ -924,6 +1072,20 @@
         </section>
       </dialog>`;
     document.body.append(host);
+    for (const id of ['launch', 'switch-app']) {
+      const button = ui.querySelector(`#${id}`);
+      button.title = 'Click to open; drag to move. Position is saved.';
+      const key = `p9.tcg.tools.buttonPosition.${id}`;
+      makeDraggable(button, {
+        read: () => typeof GM_getValue === 'function' ? GM_getValue(key) : JSON.parse(page.localStorage.getItem(key) || 'null'),
+        save: (value) => typeof GM_setValue === 'function' ? GM_setValue(key, value) : page.localStorage.setItem(key, JSON.stringify(value)),
+        viewport: () => ({ width: page.innerWidth, height: page.innerHeight }), events: page,
+      });
+    }
+    ui.querySelector('#switch-app').addEventListener('click', () => {
+      if (busy || stockBusy) return;
+      page.location.assign(location.origin === NEW_ORIGIN ? `${LEGACY_ORIGIN}/` : `${NEW_ORIGIN}/`);
+    });
     const dialog = ui.querySelector('dialog');
     const views = { menu: TOOL_NAME, tracking: 'Add Tracking Number', settings: 'Settings' };
     const showView = (view) => {
@@ -976,10 +1138,12 @@
     status(statusText, statusError);
     updateControls();
     const updateRoute = () => {
+      if (returnNewAppHome()) return;
       const route = `${location.origin}${location.pathname}`;
       if (route !== lastRoute) { lastRoute = route; stockIdentity = null; }
       installOrderShippingColumn();
       void syncStockGate();
+      syncNewSidebar();
     };
     updateRoute();
     page.addEventListener('popstate', updateRoute);
@@ -996,6 +1160,9 @@
       // and SPA transitions instead of running a recurring page task.
       const observer = new MutationObserver(updateRoute);
       observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'style', 'class'] });
+    } else {
+      const observer = new MutationObserver(syncNewSidebar);
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'aria-disabled', 'tabindex', 'class', 'data-testid'] });
     }
   }
 

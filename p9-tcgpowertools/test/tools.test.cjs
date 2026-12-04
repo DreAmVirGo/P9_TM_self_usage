@@ -26,7 +26,7 @@ function sharedStorage() {
   };
 }
 
-function runtime({ origin = 'https://app.tcgpowertools.com', pathname = '/stock-pricing', shared, local = {}, callback = async () => {}, dialog = false, ariaButton = false, isolatedWindow = false, hostileExport = false, mounted = false, orderTable = false, scriptSource = source, fetchedAt = Date.now() - 60000 } = {}) {
+function runtime({ origin = 'https://app.tcgpowertools.com', pathname = origin === 'https://new.tcgpowertools.com' ? '/' : '/stock-pricing', shared, local = {}, callback = async () => {}, dialog = false, ariaButton = false, isolatedWindow = false, hostileExport = false, mounted = false, orderTable = false, scriptSource = source, fetchedAt = Date.now() - 60000 } = {}) {
   const attributes = new Map([['aria-disabled', 'true']]);
   const classes = new Set(['Mui-disabled']);
   const button = {
@@ -51,7 +51,11 @@ function runtime({ origin = 'https://app.tcgpowertools.com', pathname = '/stock-
   // Exercise the mounted UI's lifecycle and handlers without a browser or API.
   // These elements model state only; real dialog/focus behavior is checked in Tabbit.
   const elements = new Map();
-  const element = () => Object.assign(new EventTarget(), { hidden: false, dataset: {}, focus() {}, classList: { toggle() {} } });
+  const element = () => {
+    const node = Object.assign(new EventTarget(), { hidden: false, dataset: {}, style: {}, focus() {}, classList: { toggle() {} } });
+    node.getBoundingClientRect = () => ({ left: parseFloat(node.style.left) || 20, top: parseFloat(node.style.top) || 20, width: 170, height: 45 });
+    return node;
+  };
   const toolDialog = Object.assign(element(), {
     open: false, closes: 0,
     showModal() { this.open = true; },
@@ -115,7 +119,9 @@ function runtime({ origin = 'https://app.tcgpowertools.com', pathname = '/stock-
     addEventListener: pageEvents.addEventListener.bind(pageEvents),
     MutationObserver: class { constructor(callback) { observers.push(callback); } observe() {} },
     setInterval: (callback, delay) => intervals.push({ callback, delay }),
-    location: { origin, pathname },
+    innerWidth: 1280, innerHeight: 800,
+    location: { origin, pathname, assign(url) { this.assigned = url; }, replace(url) { this.replaced = url; } },
+    history: { pushState(...args) { this.pushed = args; }, replaceState(...args) { this.replaced = args; } },
     navigation: { addEventListener: (type, listener) => { if (!navigation.has(type)) navigation.set(type, []); navigation.get(type).push(listener); } },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     XMLHttpRequest: XHR, URL, AbortController, console, setTimeout, clearTimeout,
@@ -149,6 +155,57 @@ function runtime({ origin = 'https://app.tcgpowertools.com', pathname = '/stock-
     },
   };
 }
+
+test('direct restricted new-app URLs return home before mounting or installing request hooks', () => {
+  for (const pathname of ['/pricing-settings', '/stock-pricing', '/orders', '/taxation', '/account', '/inventoryTransactions']) {
+    const r = runtime({ origin: 'https://new.tcgpowertools.com', pathname, mounted: true });
+    assert.equal(r.context.location.replaced, 'https://new.tcgpowertools.com/');
+    assert.equal(r.api, undefined);
+    assert.equal(r.requests.length, 0);
+    assert.equal(r.context.fetch, r.originalFetch);
+  }
+  const legacy = runtime({ pathname: '/orders', mounted: true });
+  assert.equal(legacy.context.location.replaced, undefined);
+  assert.ok(legacy.api);
+});
+
+test('new-app navigation to a restricted URL is cancelled and returns home without blocking allowed pages', () => {
+  const r = runtime({ origin: 'https://new.tcgpowertools.com' });
+  for (const path of ['/listing-and-appraisal', '/exports', '/login-redirect', '/']) assert.equal(r.navigate(`https://new.tcgpowertools.com${path}`).prevented, false);
+  assert.equal(r.context.location.replaced, undefined);
+  assert.equal(r.navigate('https://new.tcgpowertools.com/orders?test=1').prevented, true);
+  assert.equal(r.context.location.replaced, 'https://new.tcgpowertools.com/');
+});
+
+test('SPA pushState and replaceState cannot enter restricted new-app paths', () => {
+  for (const method of ['pushState', 'replaceState']) {
+    const r = runtime({ origin: 'https://new.tcgpowertools.com' });
+    const prop = method === 'pushState' ? 'pushed' : 'replaced';
+    r.context.history[method]({ allowed: true }, '', '/exports');
+    assert.equal(r.context.history[prop][2], '/exports');
+    r.context.history[method]({}, '', '/orders');
+    assert.equal(r.context.location.replaced, 'https://new.tcgpowertools.com/');
+    assert.equal(r.context.history[prop][2], '/exports');
+  }
+});
+
+test('browser history entering a restricted route returns home while allowed routes remain usable', () => {
+  const r = runtime({ origin: 'https://new.tcgpowertools.com', mounted: true });
+  r.route('/exports');
+  assert.equal(r.context.location.replaced, undefined);
+  r.route('/taxation');
+  assert.equal(r.context.location.replaced, 'https://new.tcgpowertools.com/');
+});
+
+test('manual version switching targets homepages and does not change legacy redirect preferences', () => {
+  for (const origin of ['https://app.tcgpowertools.com', 'https://new.tcgpowertools.com']) {
+    const r = runtime({ origin, mounted: true });
+    r.click('switch-app');
+    assert.equal(r.context.location.assigned, origin === 'https://app.tcgpowertools.com' ? 'https://new.tcgpowertools.com/' : 'https://app.tcgpowertools.com/');
+    assert.equal(r.api.preferences().stayOnLegacy, true);
+    assert.equal(r.requests.length, 0);
+  }
+});
 
 test('redirect matching only targets the exact new-app login redirect', () => {
   for (const url of ['https://new.tcgpowertools.com/login-redirect?token=fictional', 'https://new.tcgpowertools.com/login-redirect/']) assert.equal(isLegacyRedirect(url), true);
@@ -236,7 +293,7 @@ test('the Shipping setting persists and synchronizes across tabs without enhanci
   const shared = sharedStorage();
   shared.GM_setValue(KEYS.shipping, false);
   const legacy = runtime({ pathname: '/orders', mounted: true, orderTable: true, shared });
-  const modern = runtime({ origin: 'https://new.tcgpowertools.com', pathname: '/orders', mounted: true, orderTable: true, shared });
+  const modern = runtime({ origin: 'https://new.tcgpowertools.com', pathname: '/exports', mounted: true, orderTable: true, shared });
   const nativeModern = modern.renderer.jsx;
   modern.change('shipping-column', true);
   assert.equal(legacy.api.preferences().shippingColumn, true);
@@ -333,7 +390,8 @@ test('a failed native refresh is not retried and force refresh is unavailable of
 
 test('opening the menu on every supported route schedules no recurring task or network request', async () => {
   for (const origin of ['https://app.tcgpowertools.com', 'https://new.tcgpowertools.com']) {
-    for (const pathname of ['/orders', '/stock-pricing', '/pricing-settings', '/listing-and-appraisal']) {
+    const paths = origin === 'https://new.tcgpowertools.com' ? ['/', '/listing-and-appraisal', '/exports'] : ['/orders', '/stock-pricing', '/pricing-settings', '/listing-and-appraisal'];
+    for (const pathname of paths) {
       const r = runtime({ origin, pathname, mounted: true });
       r.click('launch');
       r.click('menu-settings');

@@ -4,6 +4,13 @@ Versions are tracked separately for each userscript. Update checks use the `@ver
 
 ## 2026-12-04
 
+### P9 TCGPowerTools — 1.4.0
+
+- Restrict the new-app sidebar to Listing & Appraisal and Exports, dimming other entries and blocking mouse, middle-click and keyboard activation before native navigation. Reapply after SPA rerenders without restricting legacy navigation.
+- Return directly opened restricted new-app URLs and their subpaths to the new-app homepage. Guard Navigation API, SPA history updates and browser-history restoration while preserving allowed/authentication routes and legacy access.
+- Add a draggable Switch to New / Switch to Legacy button opening the other domain's homepage. Make the existing launcher draggable too, save each position, clamp to the viewport and suppress clicks after dragging. Disable switching while plugin work is active.
+- Add navigation/drag regressions and validate both directions, restricted/allowed links and position persistence in a separate Tabbit tab. Preserve existing tracking, shipping, stock and redirect behavior.
+
 ### P9 Royal Mail CSV Processor — 1.1.5
 
 - Move installation, homepage and automatic update URLs to DreAmVirGo/P9_TM_self_usage. Preserve script identity and processing rules for in-place upgrades.

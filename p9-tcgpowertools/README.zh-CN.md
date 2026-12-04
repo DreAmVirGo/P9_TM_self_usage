@@ -7,7 +7,7 @@
 | 域名 | 可用功能 |
 | --- | --- |
 | `app.tcgpowertools.com` | Tracking 导入、可排序配送列、库存冷却控制、原生订单刷新和旧版跳转保护 |
-| `new.tcgpowertools.com` | 仅插件入口和共享设置；库存及 tracking 操作禁用 |
+| `new.tcgpowertools.com` | 可拖动入口、新旧版切换、共享设置；侧栏仅 Listing & Appraisal 和 Exports 可用，库存及 tracking 操作禁用 |
 
 ## 安装与更新
 
@@ -15,7 +15,14 @@
 2. 打开[安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js)，确认安装或更新。
 3. 刷新任一支持的域名，点击右下角 **P9 TCGPowerTools**。
 
-当前版本：**1.3.3**。主目录为 `p9-tcgpowertools`，脚本文件为 `p9-tcgpowertools.user.js`，包名为 `p9-tcgpowertools`。脚本名称和 namespace 保持不变；主页及更新地址已切换到新目录。旧 Raw 地址保留完整的 1.2.2 迁移副本，已有安装更新后会跟随新地址。独立 **TCG PowerTools - Stay on Legacy App** 脚本已 deprecated，旧更新地址现通过完整的 1.2.4 副本将已有安装迁移至本插件；Tampermonkey 可能要求确认来源或权限变化。已安装合并插件时只保留一个启用副本，并停用仍存在的旧 tracking 副本。没有更新来源的粘贴或本地副本需通过上方链接安装一次，之后按 Tampermonkey 本地设置从 `main` 检查更新。
+当前版本：**1.4.0**。主目录为 `p9-tcgpowertools`，脚本文件为 `p9-tcgpowertools.user.js`，包名为 `p9-tcgpowertools`。脚本名称和 namespace 保持不变；主页及更新地址已切换到新目录。旧 Raw 地址保留完整的 1.2.2 迁移副本，已有安装更新后会跟随新地址。独立 **TCG PowerTools - Stay on Legacy App** 脚本已 deprecated，旧更新地址现通过完整的 1.2.4 副本将已有安装迁移至本插件；Tampermonkey 可能要求确认来源或权限变化。已安装合并插件时只保留一个启用副本，并停用仍存在的旧 tracking 副本。没有更新来源的粘贴或本地副本需通过上方链接安装一次，之后按 Tampermonkey 本地设置从 `main` 检查更新。
+
+## 新版侧栏与可拖动按钮
+
+- 新版侧栏仅保留 **Listing & Appraisal** 和 **Exports** 可用。Price Settings、My Inventory、Orders、Taxation 及其他侧栏入口灰显，阻止点击、中键及 Enter/空格激活；SPA 重新渲染后仍生效。直接打开新版 `/pricing-settings`、`/stock-pricing`、`/orders`、`/taxation`、`/account`、`/inventoryTransactions` 及其子路径，会回到 `https://new.tcgpowertools.com/`。覆盖首次打开、Navigation API、SPA history 更新和浏览器历史恢复。此功能是浏览器导航保护，不是服务器访问权限控制；旧版导航，以及新版主页、Listing、Exports 和登录流程保持可用。
+- 页面新增 **Switch to New / Switch to Legacy** 按钮，在当前标签页打开另一域名首页：`https://new.tcgpowertools.com/` 或 `https://app.tcgpowertools.com/`。不复制当前路径、查询参数或登录令牌，也不自动保存网站里的未提交编辑。插件正在读取/保存或刷新库存时按钮禁用。
+- 新切换按钮及原有 **P9 TCGPowerTools** 入口均可用鼠标或触屏拖动。移动至少 6 像素视为拖动，松手不会触发打开或切换；普通点击保持原功能。
+- 两个按钮分别保存位置；Tampermonkey 存储在同一浏览器安装的新旧域名间共享。存储不可用时回退到当前域名的 localStorage；窗口缩小时会将按钮限制在可见范围内。位置保存不会移动其他已打开标签页中的按钮。
 
 ## 菜单与使用
 
@@ -103,9 +110,9 @@ npm run check
 npm test
 ```
 
-测试包含 66 项无需依赖的检查和三项可选 PDF 集成检查，覆盖新旧 reference、匹配与安全保存、原生订单刷新、默认跳转保护、跨域名设置、冷却解锁及恢复、原生刷新防重复、脚本隔离、不可访问的第三方导出对象，以及已弃用拦截脚本的迁移和副本共存。已挂载界面的检查覆盖各支持路径打开菜单、库存刷新后重开菜单，以及无需轮询即可在 SPA 导航中同步冷却按钮。混合面单回归检查覆盖逐页隔离、无 tracking 正常跳过、保留已有 tracking、实际冲突，以及拒绝空值写入。配送列检查覆盖缩写变体、三种排序模式循环、指定的速度顺序、完整数据集虚拟滚动、原生回调、复用已有列，以及排除商品表格。设置检查覆盖默认开启、立即恢复原生表格和排序、保留勾选及筛选、偏好保存和标签页同步。
+测试包含 76 项无需依赖的检查和三项可选 PDF 集成检查，覆盖新旧 reference、匹配与安全保存、原生订单刷新、默认跳转保护、跨域名设置、冷却解锁及恢复、原生刷新防重复、脚本隔离、不可访问的第三方导出对象，以及已弃用拦截脚本的迁移和副本共存。已挂载界面的检查覆盖各支持路径打开菜单、库存刷新后重开菜单，以及无需轮询即可在 SPA 导航中同步冷却按钮。混合面单回归检查覆盖逐页隔离、无 tracking 正常跳过、保留已有 tracking、实际冲突，以及拒绝空值写入。配送列检查覆盖缩写变体、三种排序模式循环、指定的速度顺序、完整数据集虚拟滚动、原生回调、复用已有列，以及排除商品表格。设置检查覆盖默认开启、立即恢复原生表格和排序、保留勾选及筛选、偏好保存和标签页同步。
 
-实际 PDF 和独立核对的预期记录保留在此公开仓库之外。每份预期文件为 JSON 数组，元素包含 `{ page, orderCode, cardmarketOrderId, trackingNumber, error }`。提供三份 PDF 及对应的私有预期文件，可执行全部 69 项检查：
+实际 PDF 和独立核对的预期记录保留在此公开仓库之外。每份预期文件为 JSON 数组，元素包含 `{ page, orderCode, cardmarketOrderId, trackingNumber, error }`。提供三份 PDF 及对应的私有预期文件，可执行全部 79 项检查：
 
 ```sh
 LABEL_PDF='/private/path/combined-label.pdf' LABEL_EXPECTATIONS='/private/path/combined-expected.json' SPLIT_LABEL_PDF='/private/path/split-label.pdf' SPLIT_LABEL_EXPECTATIONS='/private/path/split-expected.json' MIXED_LABEL_PDF='/private/path/mixed-labels.pdf' MIXED_LABEL_EXPECTATIONS='/private/path/mixed-expected.json' PDFJS_MODULE='/absolute/path/to/pdfjs-dist/legacy/build/pdf.mjs' npm test
@@ -114,6 +121,8 @@ LABEL_PDF='/private/path/combined-label.pdf' LABEL_EXPECTATIONS='/private/path/c
 未提供对应 PDF 变量时跳过该集成检查。公开单元测试使用虚构标识符，不收录实际面单、账户记录、截图或针对具体账户的测试 PDF 生成器。
 
 2026-11-19，原始五页面单和新生成的分离格式 Royal Mail 面单均通过本地 PDF.js 提取验证；在 Tabbit 和 Tampermonkey 中上传 PDF，确认英文菜单和提取字段。此前五笔订单的保存及重新读取测试结束后，已恢复原有 tracking。packed/sent 刷新通过模拟请求验证，未修改邮寄状态。
+
+2026-12-04，本 Fork 的 1.4.0 在单独 Tabbit 标签页临时加载验证：受限侧栏的点击、中键、键盘及外层链接激活均被拦截；Listing/Exports 导航正常；两个按钮拖动后不会误激活，刷新后位置恢复；新旧版双向切换通过。六个受限网址首次打开及 SPA pushState/replaceState 均回到主页，旧版 Orders 正常打开。测试未提交订单或库存变更。
 
 ## 停用
 
