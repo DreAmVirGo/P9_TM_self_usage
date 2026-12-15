@@ -1,8 +1,8 @@
 {
   "name": "p9-royal-mail-csv",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "private": true,
-  "description": "A self-contained Tampermonkey processor for TCGPowerTools CSV exports to Royal Mail.",
+  "description": "Process Manabase and TCGPowerTools CSV exports and check address mappings in Royal Mail Click & Drop.",
   "scripts": {
     "check": "node --check royal-mail-csv.user.js",
     "test": "node --test test/*.test.cjs"

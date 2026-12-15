@@ -11,9 +11,9 @@ Tampermonkey userscripts for P9's internal use. Each script lives in its own fol
 
 | Script | Version | Purpose | Install | Documentation |
 | --- | --- | --- | --- | --- |
-| P9 Royal Mail CSV Processor | 1.1.4 | Process TCGPowerTools CSV export. | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
+| P9 Royal Mail CSV Processor | 1.1.5 | Process Manabase and TCGPowerTools CSV exports and check address mappings. | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
 | P9 TCGPowerTools | 1.3.2 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; new-domain launcher/settings | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
-| P9 Manabase | 1.1.9 | Pickstream, packing and shipping, collection notes, Royal Mail tracking import, and Pick Group CSV export | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-manabase/p9-manabase.user.js) | [English](p9-manabase/README.md) · [中文](p9-manabase/README.zh-CN.md) |
+| P9 Manabase | 1.1.10 | Pickstream, packing and shipping, collection notes, Royal Mail tracking import, and Pick Group CSV export | [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-manabase/p9-manabase.user.js) | [English](p9-manabase/README.md) · [中文](p9-manabase/README.zh-CN.md) |
 | ~~TCG PowerTools - Stay on Legacy App~~ (deprecated) | 1.2.3 migration | Replaced by P9 TCGPowerTools; existing installations migrate through updates | Disabled — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 

@@ -3,7 +3,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-Adds a **Process CSV** button to the bottom-right corner of [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) to process and download TCGPowerTools CSV exports in your browser. Current version: **1.1.4**. The script's interface is in English.
+Adds a **Process CSV** button to the bottom-right corner of [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) to process and download Manabase and TCGPowerTools CSV exports in your browser. Current version: **1.1.5**. The script's interface is in English.
 
 [Install script](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/royal-mail-csv/royal-mail-csv.user.js) · [Source](royal-mail-csv.user.js) · [Changelog](../CHANGELOG.md) · [Script catalog](../README.md)
 <!-- readme-skill:end hero -->
@@ -46,6 +46,8 @@ CSV files are processed in the current browser. The script does not upload custo
 | `dateBought` | Source calendar date without the time | `2026/12/03` | Order information → Date |
 | `new_reference` | Cardmarket `idOrder`, preserved as text | `001234` | Order information → Order reference |
 | `SKU` | `PID (articles)` | `A17 (20)` | Product information → Identifier (SKU) |
+
+Under **Shipping address** in Click & Drop, map `shippingAddressStreet` to the required **Address line 1** and `shippingAddressExtra` to the optional **Address line 2**. Leave the second line blank for single-line addresses. When you submit the import, the script checks the mapping for each of these columns present in the file and prompts you to correct missing or incorrect mappings.
 
 For **Date format**, select **YYYYMMDD** and map `dateBought` to **Date**. Map `new_reference` to **Order reference** and `SKU` to **Identifier (SKU)**. The original `PID`, `articles`, and `idOrder` columns remain in the file.
 
@@ -98,5 +100,5 @@ npm run check
 npm test
 ```
 
-`test/rules.test.cjs` contains 46 regression tests covering CSV parsing, filtering, address cleaning, shipping service mappings, order dates, separate references and SKUs, missing data, and repeated processing. `test/fixtures/orders.csv` contains fictional orders only.
+`test/rules.test.cjs` contains 47 regression tests covering CSV parsing, filtering, address cleaning, shipping service mappings, order dates, separate references and SKUs, missing data, and repeated processing. `test/fixtures/orders.csv` contains fictional orders only.
 <!-- readme-skill:end development -->

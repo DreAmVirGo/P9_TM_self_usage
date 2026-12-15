@@ -78,8 +78,8 @@ test('exports the Cardmarket calendar day around UTC midnight and daylight savin
 
 test('splits rendered street, supplemental address, outward postcode and city', () => {
   const address = [
-    ['STRONG', 'Example Customer'], ['BR', ''], ['#text', ' 10 Example Street '],
-    ['BR', ''], ['#text', 'Flat 4'], ['BR', ''], ['#text', 'E14 5AB London'],
+    ['STRONG', 'Example Customer'], ['BR', ''], ['#text', 'Flat 4'],
+    ['BR', ''], ['#text', ' 10 Example Street '], ['BR', ''], ['#text', 'E14 5AB London'],
     ['BR', ''], ['#text', 'GB'],
   ];
   const extracted = extractAddress({ querySelector: () => ({
@@ -97,6 +97,32 @@ test('splits rendered street, supplemental address, outward postcode and city', 
   assert.deepEqual(splitPostcode('01234 Example Town', 'FR'), { city: 'Example Town', zip: '01234' });
   assert.deepEqual(splitPostcode('1234 AB Amsterdam', 'NL'), { city: 'Amsterdam', zip: '1234 AB' });
   assert.deepEqual(extractAddress({ querySelector: () => null }), {});
+});
+
+test('Manabase address lines survive both CSV round trips in TCGPowerTools fields', () => {
+  const cases = [
+    { lines: ['12 Example Road'], street: '12 Example Road', extra: '' },
+    { lines: ['Flat F', '5 Example Crescent'], street: '5 Example Crescent', extra: 'Flat F' },
+    { lines: ['Flat 2, Block A', 'Example House', '9 Example Lane'], street: '9 Example Lane', extra: 'Flat 2, Block A, Example House' },
+  ];
+  const orders = cases.map(({ lines }, index) => {
+    const childNodes = ['Example Customer', ...lines, 'E14 5AB London', 'GB']
+      .flatMap((textContent) => [{ nodeName: '#text', textContent }, { nodeName: 'BR' }]);
+    const root = { querySelector: (selector) => selector === '[data-address-panel] address' ? { childNodes } : null,
+      querySelectorAll: () => [] };
+    return { ...orderToCsvRow(root, { orderId: String(9900000010 + index), pid: 'A01' }),
+      articles: 1, shippingMethod: 'Tracked 48 (Real Tracked Service)' };
+  });
+  const csv = serializeCsv(orders);
+  for (const stage of [csv, processCsv(csv).csv]) {
+    const { headers, rows } = parseCsv(stage);
+    assert.equal(rows.length, cases.length);
+    rows.forEach((row, index) => {
+      assert.equal(row[headers.indexOf('shippingAddressStreet')], cases[index].street);
+      assert.equal(row[headers.indexOf('shippingAddressExtra')], cases[index].extra);
+      assert.equal(row[headers.indexOf('shippingAddressCity')], 'London');
+    });
+  }
 });
 
 test('the minimal Pick Group CSV works with all default Royal Mail processor options', () => {

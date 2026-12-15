@@ -9,7 +9,7 @@ A Tampermonkey userscript for Pickstream, packing and shipping orders, importing
 1. Enable [Tampermonkey](https://www.tampermonkey.net/) and open the [userscript installation link](https://raw.githubusercontent.com/tjx0726/P9_Tampermonkey/main/p9-manabase/p9-manabase.user.js) after publication. To run a local checkout, paste the contents of [p9-manabase.user.js](p9-manabase.user.js) into a new Tampermonkey script and save it.
 2. Refresh [Manabase](https://manabase.co.uk/) and click **P9 Manabase**, which starts at the bottom right. Drag the button to move it. The browser remembers its position across pages and tabs.
 
-Current version **1.1.9**. The launcher and dialogs follow Manabase's light and dark themes.
+Current version **1.1.10**. The launcher and dialogs follow Manabase's light and dark themes.
 
 ## Settings
 
@@ -40,6 +40,8 @@ The export retains the 19 source columns used by the processor and the Click & D
 | Dispatch | `dateBought`, `shippingMethod` |
 | Shipping address | `shippingAddressName`, `shippingAddressExtra`, `shippingAddressStreet`, `shippingAddressCity`, `shippingAddressZip`, `shippingAddressCountry` |
 | Existing Click & Drop mapping | `phone`, `temporaryEmail`, `articleCategories`, `articleValue`, `totalValue`, `currencyCode`, `note` |
+
+Manabase displays the extra address above the street. The last address line before the city and postcode goes into `shippingAddressStreet`. Any preceding address lines go into `shippingAddressExtra`, which stays blank for a single-line address.
 
 The export generates `temporaryEmail` as `shipment-{idOrder}@cardmarket.com` for the Click & Drop **Email** field. Phone and shipping instructions are blank. The product category is populated for identifiable Magic singles. The export maps the **UK Signed Large Letter (1st Class Signed For) (Online)** label to the corresponding Signed For name recognised by the processor.
 

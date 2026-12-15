@@ -2,6 +2,16 @@
 
 Versions are tracked separately for each userscript. Update checks use the `@version` in the userscript header.
 
+## 2026-12-15
+
+### P9 Manabase — 1.1.10
+
+- Export the street and optional extra address in the same fields as TCGPowerTools for both single-line and multi-line addresses.
+
+### P9 Royal Mail CSV Processor — 1.1.5
+
+- Check the Street and Extra mappings when submitting a Click & Drop order import. Pause the import if either source column is mapped incorrectly or left unmapped.
+
 ## 2026-12-10
 
 ### P9 Manabase — 1.1.9

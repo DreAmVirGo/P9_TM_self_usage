@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         P9 Manabase
 // @namespace    local.p9.manabase
-// @version      1.1.9
+// @version      1.1.10
 // @description  Pickstream controls, packing and shipping, collection notes, Royal Mail tracking import, and Pick Group CSV export.
 // @homepageURL  https://github.com/tjx0726/P9_Tampermonkey/tree/main/p9-manabase
 // @match        https://manabase.co.uk/*
@@ -18,7 +18,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.1.9';
+  const VERSION = '1.1.10';
   const ORIGIN = 'https://manabase.co.uk';
   const PDF_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.6.205/build/';
   const FEATURE_SETTINGS = [
@@ -298,9 +298,11 @@
     const [name, ...parts] = lines.map((line) => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
     const country = /^[A-Z]{2}$/i.test(parts.at(-1) ?? '') ? parts.pop().toUpperCase() : '';
     const { city, zip } = splitPostcode(parts.pop(), country);
+    // Manabase renders Cardmarket's optional extra address above the street.
+    const street = parts.pop();
     return {
       shippingAddressName: name,
-      shippingAddressStreet: parts.shift(),
+      shippingAddressStreet: street,
       shippingAddressExtra: parts.join(', '),
       shippingAddressCity: city,
       shippingAddressZip: zip,

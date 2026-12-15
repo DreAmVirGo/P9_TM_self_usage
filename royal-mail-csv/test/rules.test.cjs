@@ -1,6 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCsv, stringifyCsv, processCsv } = require('../royal-mail-csv.user.js');
+const { parseCsv, stringifyCsv, processCsv, checkAddressMapping } = require('../royal-mail-csv.user.js');
+
+test('checks Click & Drop address mappings by source header, including the optional second line', () => {
+  const street = { parentElement: { innerText: 'Address line 1' } };
+  const extra = { parentElement: { innerText: '' } };
+  const form = { querySelector: (selector) => selector.includes('shippingAddressExtra') ? extra : street };
+  assert.deepEqual(checkAddressMapping(form), { input: extra, label: 'Address line 2' });
+  extra.parentElement.innerText = 'Address line 2';
+  assert.equal(checkAddressMapping(form), undefined);
+  street.parentElement.innerText = 'Address line 3';
+  assert.deepEqual(checkAddressMapping(form), { input: street, label: 'Address line 1' });
+  assert.equal(checkAddressMapping({ querySelector: () => null }), undefined);
+});
 
 const HEADERS = [
   'idOrder', 'PID', 'articles', 'issues', 'shippingMethod',
