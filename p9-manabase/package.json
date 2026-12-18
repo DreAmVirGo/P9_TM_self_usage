@@ -1,6 +1,6 @@
 {
   "name": "p9-manabase",
-  "version": "1.1.11",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "check": "node --check p9-manabase.user.js",

@@ -4,6 +4,12 @@ Versions are tracked separately for each userscript. Update checks use the `@ver
 
 ## 2026-12-18
 
+### P9 Manabase — 1.2.0
+
+- Add **P9 Pricing** to Listing Studio and Stock. Build independent seller groups with exclusions, price by rank, percentile or the mean of the lowest offers, and combine two or more strategies and Cardmarket indicators with nested comparisons or ordered fallbacks.
+- Set separate regular and foil minimums by rarity, choose a different foil strategy, and apply optional condition adjustments, offsets and rounding. Import and export pricing profiles and load larger offer snapshots locally.
+- Preview each calculation, mark limited market samples, export a price review CSV and verify writes against fresh rows. Live listings require native editing access and explicit confirmation.
+
 ### P9 Manabase — 1.1.11
 
 - Bring upstream Pickstream, packing, shipping, tracking, collection notes and order export into this fork. Keep the script identity and point installation and updates to the fork.

@@ -12,7 +12,7 @@
 
 - 已安装 Tony 版本时，必须通过本页的正式安装链接逐个更新已使用的脚本，确认 Tampermonkey 显示的新来源。仅 Fork 不会改变浏览器里已安装的更新地址。
 - 保留原有 `@name` 和 `@namespace`，以便原位更新及保留已有设置。CSV 脚本中的旧 namespace 仅是身份字符串，不是下载或网络请求地址。
-- 更新后核对版本：Royal Mail **1.1.6**、Manabase **1.1.11**、PowerTools **1.4.0**；更新及下载地址应以 `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/` 开头。若启用了自定义更新地址，也要改为对应的本仓库地址。每个插件只保留一个启用副本。
+- 更新后请核对 Royal Mail **1.1.6**、Manabase **1.2.0** 和 PowerTools **1.4.0**。更新及下载地址应以 `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/` 开头。若启用了自定义更新地址，也要改为对应的本仓库地址。每个插件只保留一个启用副本。
 - 上游更新不会自动合入此 Fork。先在独立分支合并、审查差异并运行测试；确认主页、安装及更新地址仍指向本仓库后，再合入 `main` 并提高版本。不要使用丢弃本地改动的强制同步。
 - 两个旧目录仅保留迁移入口，不用于新安装；它们也只指向本 Fork 的正式插件。上游安装必须先手动切换来源，不会因为本 Fork 发布而自行迁移。
 
@@ -23,7 +23,7 @@
 | --- | --- | --- | --- | --- |
 | P9 Royal Mail CSV Processor | 1.1.6 | 处理 Manabase 和 TCGPowerTools 导出的 CSV，并核对地址映射。 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
 | P9 TCGPowerTools | 1.4.0 | Tracking 导入、可开关并按名称或速度排序的配送列、库存冷却控制、原生订单刷新、默认开启的旧版跳转保护，以及可拖动入口、新旧版切换和新版侧栏限制 | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
-| P9 Manabase | 1.1.11 | Pickstream 拣货、打包和发货、到店自取备注、导入 Royal Mail tracking，以及导出 Pick Group CSV | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-manabase/p9-manabase.user.js) | [English](p9-manabase/README.md) · [中文](p9-manabase/README.zh-CN.md) |
+| P9 Manabase | 1.2.0 | Listing Studio 和库存多策略定价、按罕贵度和卡面保底、核价导出、Pickstream、打包发货、自取备注、Royal Mail tracking 和 Pick Group CSV | [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-manabase/p9-manabase.user.js) | [English](p9-manabase/README.md) · [中文](p9-manabase/README.zh-CN.md) |
 | ~~TCG PowerTools - Stay on Legacy App~~（deprecated） | 1.2.4 迁移版 | 已由 P9 TCGPowerTools 取代；已有安装通过更新迁移 | 已禁用 — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
@@ -97,6 +97,7 @@ P9_TM_self_usage/
     ├── p9-manabase.user.js
     ├── package.json
     └── test/
+        ├── pricing.test.cjs
         └── workflow.test.cjs
 ```
 
@@ -124,6 +125,14 @@ P9 TCGPowerTools 的本地检查：
 
 ```sh
 cd p9-tcgpowertools
+npm run check
+npm test
+```
+
+在仓库根目录执行以下命令即可检查 P9 Manabase。
+
+```sh
+cd p9-manabase
 npm run check
 npm test
 ```
