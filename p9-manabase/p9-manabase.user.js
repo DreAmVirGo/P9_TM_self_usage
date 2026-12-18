@@ -1,14 +1,18 @@
 // ==UserScript==
 // @name         P9 Manabase
 // @namespace    local.p9.manabase
-// @version      1.2.0
+// @version      1.3.0
 // @description  Multi-strategy pricing for Listing Studio and Stock, Pickstream, packing, shipping, collection notes, tracking and CSV export.
 // @homepageURL  https://github.com/DreAmVirGo/P9_TM_self_usage/tree/main/p9-manabase
 // @match        https://manabase.co.uk/*
+// @match        https://www.cardmarket.com/en/*/Products*
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addValueChangeListener
+// @grant        GM_removeValueChangeListener
+// @grant        GM_deleteValue
+// @grant        GM_openInTab
 // @grant        GM_xmlhttpRequest
 // @connect      downloads.s3.cardmarket.com
 // @connect      www.ecb.europa.eu
@@ -21,7 +25,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const ORIGIN = 'https://manabase.co.uk';
   const PDF_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.6.205/build/';
   const FEATURE_SETTINGS = [
@@ -451,12 +455,440 @@
     max: 'MAX · 最高', min: 'MIN · 最低', percentile: '百分位', median: '中位数', mean: '平均价',
     first: '按顺序取首个有效价',
   };
-  const OFFER_MODES = { percentile: '从低到高的百分位', rank: '第 N 低价', cheapestMean: '最低前 N% 的均价' };
+  const OFFER_MODES = {
+    percentile: '百分位 · 向上取整', ptPercentile: '百分位 · PowerTools', rank: '第 N 低价', cheapestMean: '最低前 N% 的均价',
+  };
   const SELLER_TYPES = {
     professional: 'Professional + Powerseller', all: '全部卖家', private: 'Private', powerseller: '仅 Powerseller',
   };
   const REPUTATIONS = ['不限（含未评级）', 'Outstanding', 'Very good 或以上', 'Good 或以上', 'Average 或以上', '任何已评级卖家'];
   const MARKET_LIMIT = 15;
+
+  const CM_ORIGIN = 'https://www.cardmarket.com';
+  const CM_GAMES = {
+    1: 'Magic', 3: 'YuGiOh', 6: 'Pokemon', 8: 'Vanguard', 9: 'FinalFantasy', 10: 'WeissSchwarz',
+    13: 'DragonBallSuper', 16: 'FleshAndBlood', 17: 'Digimon', 18: 'OnePiece', 19: 'Lorcana',
+    20: 'BattleSpiritsSaga', 21: 'StarWarsUnlimited', 22: 'Riftbound', 23: 'Cyberpunk', 24: 'Gundam', 25: 'Sorcery',
+  };
+  const CM_COUNTRIES = {
+    AT: [1, 'Austria'], BE: [2, 'Belgium'], BG: [3, 'Bulgaria'], CH: [4, 'Switzerland'], CY: [5, 'Cyprus'],
+    CZ: [6, 'Czech Republic'], DE: [7, 'Germany'], DK: [8, 'Denmark'], EE: [9, 'Estonia'], ES: [10, 'Spain'],
+    FI: [11, 'Finland'], FR: [12, 'France'], GB: [13, 'United Kingdom'], GR: [14, 'Greece'], HU: [15, 'Hungary'],
+    IE: [16, 'Ireland'], IT: [17, 'Italy'], LI: [18, 'Liechtenstein'], LT: [19, 'Lithuania'], LU: [20, 'Luxembourg'],
+    LV: [21, 'Latvia'], MT: [22, 'Malta'], NL: [23, 'Netherlands'], NO: [24, 'Norway'], PL: [25, 'Poland'],
+    PT: [26, 'Portugal'], RO: [27, 'Romania'], SE: [28, 'Sweden'], SG: [29, 'Singapore'], SI: [30, 'Slovenia'],
+    SK: [31, 'Slovakia'], CA: [33, 'Canada'], HR: [35, 'Croatia'], JP: [36, 'Japan'], IS: [37, 'Iceland'],
+  };
+  const CM_LOCATION = new Map(Object.entries(CM_COUNTRIES).map(([code, [, label]]) => [label, code]));
+  const CM_TYPES = { all: '', professional: '1,2', professionalOnly: '1', powerseller: '2', private: '0' };
+  const CM_RATINGS = { outstanding: 1, 'very-good': 2, good: 3, average: 4, bad: 5, poor: 5, none: 0 };
+  const CM_PAGE_LIMIT = 300;
+  const CM_EXTRA_PAGES = 8;
+
+  function cmCountries(q) {
+    return q.country === 'ALL' ? q.countryGroup ?? [] : [q.country];
+  }
+
+  function cmCountryIds(q) {
+    return cmCountries(q).map(code => String(CM_COUNTRIES[code][0])).sort();
+  }
+
+  function cardmarketUrl(q, session) {
+    if (!Object.hasOwn(CM_GAMES, q.game) || !Number.isSafeInteger(q.product_id) || q.product_id < 1 ||
+        !Number.isInteger(q.language_id) || q.language_id < 1 || typeof q.foil !== 'boolean' ||
+        !CONDITIONS.includes(q.condition) || !Object.hasOwn(CM_TYPES, q.type) ||
+        !Number.isInteger(q.reputation) || q.reputation < 1 || q.reputation > 5 ||
+        (q.countryGroup != null && (q.country !== 'ALL' || !Array.isArray(q.countryGroup) || !q.countryGroup.length ||
+          new Set(q.countryGroup).size !== q.countryGroup.length)) ||
+        !cmCountries(q).every(code => Object.hasOwn(CM_COUNTRIES, code))) throw new Error('暂不支持此游戏或 Cardmarket 筛选条件。');
+    const url = new URL(`/en/${CM_GAMES[q.game]}/Products`, CM_ORIGIN);
+    url.search = new URLSearchParams({
+      idProduct: q.product_id, language: q.language_id, sellerCountry: cmCountryIds(q).join(','),
+      minCondition: CONDITIONS.indexOf(q.condition) + 1, isFoil: q.foil ? 'Y' : 'N',
+      sellerType: CM_TYPES[q.type], sellerReputation: q.reputation, maxShippingTime: 7, amount: 0,
+    }).toString();
+    url.hash = `p9-quotes-${session}`;
+    return url.href;
+  }
+
+  function cmAmount(raw, currency) {
+    let s = String(raw ?? '').trim().replace(/[\s\u00a0\u202f]/g, '');
+    const symbol = currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : '';
+    if (!symbol || !s.includes(symbol)) return null;
+    s = s.replace(symbol, '');
+    if (!/^(?:\d+|\d{1,3}(?:[.,]\d{3})+)[.,]\d{2}$/.test(s)) return null;
+    const amount = minorUnits(`${s.slice(0, -3).replace(/[.,]/g, '')}.${s.slice(-2)}`);
+    return amount > 0 ? (amount / 100).toFixed(2) : null;
+  }
+
+  function cmCount(s) {
+    const value = String(s ?? '').trim();
+    return /^(?:\d+|\d{1,3}(?:[.,\s]\d{3})+)$/.test(value) ? Number(value.replace(/\D/g, '')) : null;
+  }
+
+  function cmFieldsMatch(filters, q) {
+    const exact = (values, target) => [...values].sort().join(',') === target;
+    return filters.id === String(q.product_id) && exact(filters.language, String(q.language_id)) &&
+      exact(filters.country, cmCountryIds(q).join(',')) &&
+      (exact(filters.types, CM_TYPES[q.type]) || (q.type === 'all' && exact(filters.types, '0,1,2'))) &&
+      filters.condition === String(CONDITIONS.indexOf(q.condition) + 1) &&
+      filters.reputation === String(q.reputation) && filters.shipping === '7' && !filters.other &&
+      (filters.foil === (q.foil ? 'Y' : 'N') || (!q.foil && filters.foil == null));
+  }
+
+  function cmFilterState(doc) {
+    const form = doc.querySelector('#FilterForm');
+    if (!form) throw new Error('Cardmarket 商品筛选栏不可用。请检查登录、验证提示和站点访问权限。');
+    const options = group => [...form.elements].filter(e => e.name.startsWith(`${group}[`));
+    const selected = group => options(group).filter(e => e.checked).map(e => e.value);
+    const field = name => form.elements.namedItem(name)?.value;
+    const other = Number(field('amount') ?? 0) !== 0 || [...form.elements].some(el =>
+      el.name.startsWith('extra[') && el.name !== 'extra[isFoil]' &&
+      (el.type === 'checkbox' ? el.checked : !['0', ''].includes(el.value)));
+    const languages = options('language');
+    return {
+      id: field('idProduct'), language: selected('language'), country: selected('sellerCountry'),
+      languageOptions: languages.map(e => e.value), languageLabel: text(languages.find(e => e.checked)?.labels?.[0]),
+      countryOptions: options('sellerCountry').map(e => e.value), typeOptions: options('sellerType').map(e => e.value),
+      types: selected('sellerType'), condition: field('minCondition'), reputation: field('sellerReputation'),
+      foil: field('extra[isFoil]'), shipping: field('maxShippingTime'), other,
+    };
+  }
+
+  function cmTooltip(el) {
+    return (el?.getAttribute('data-bs-original-title') || el?.getAttribute('title') || el?.getAttribute('aria-label') || '')
+      .replace(/&nbsp;|\u00a0/g, ' ').trim();
+  }
+
+  function cmInScope(offer, query) {
+    const countries = cmCountries(query);
+    const types = CM_TYPES[query.type];
+    return (!countries.length || countries.includes(offer.country)) &&
+      (!types || types.split(',').includes(String(offer.commercial))) &&
+      offer.language_id === query.language_id && offer.foil === query.foil &&
+      CONDITIONS.includes(offer.condition) && CONDITIONS.indexOf(offer.condition) <= CONDITIONS.indexOf(query.condition);
+  }
+
+  function cmOffer(row, query, languageLabel) {
+    const seller = text(row.querySelector('.seller-name a[href*="/Users/"]'));
+    const id = /^articleRow(\d+)$/.exec(row.id)?.[1];
+    const country = CM_LOCATION.get(cmTooltip(row.querySelector('.seller-name .icon')).replace(/^Item location:\s*/, ''));
+    const type = row.querySelector('.col-seller [class*="fonticon-users-"]')?.className || '';
+    const commercial = type.includes('users-powerseller') ? 2 : type.includes('users-professional') ? 1 :
+      !type || type.includes('users-private') ? 0 : null;
+    const grade = row.querySelector('.col-seller [class*="fonticon-seller-rating-"]')?.className || '';
+    const rating = CM_RATINGS[/fonticon-seller-rating-([\w-]+)/.exec(grade)?.[1]];
+    const sales = cmCount(/^([\d,.\s]+)\s+Sales?\b/i.exec(cmTooltip(row.querySelector('.sell-count')))?.[1]);
+    const condition = text(row.querySelector('.article-condition')).toUpperCase();
+    const quantity = cmCount(text(row.querySelector('.col-offer .item-count')));
+    const price = cmAmount(text(row.querySelector('.col-offer .price-container .color-primary.fw-bold')), query.currency);
+    const attrs = [...row.querySelectorAll('.product-attributes .icon')].map(cmTooltip);
+    const foil = attrs.some(a => /^(?:Foil|Holo)$/i.test(a));
+    const signed = attrs.some(a => /signed|signature/i.test(a));
+    const altered = attrs.some(a => /altered|artwork/i.test(a));
+    const playset = attrs.some(a => /playset/i.test(a));
+    const unexpectedFinish = attrs.some(a => /reverse|rainbow foil|cold foil/i.test(a));
+    const language = label => label?.toLowerCase().replace('simplified chinese', 's-chinese').replace('traditional chinese', 't-chinese');
+    if (!languageLabel || !attrs.some(a => language(a) === language(languageLabel)) ||
+        !seller || !id || !country || !Number.isInteger(commercial) || !Number.isInteger(rating) ||
+        !Number.isSafeInteger(sales) || !(quantity > 0) || !price || unexpectedFinish) return null;
+    const offer = { id, seller, country, commercial, rating, sales, condition, quantity, price,
+      foil, signed, altered, playset, language_id: query.language_id };
+    return cmInScope(offer, query) ? offer : null;
+  }
+
+  function cmQuote(offers, count, capped = false) {
+    if (capped || count >= CM_PAGE_LIMIT) {
+      return { error: 'Cardmarket 已到 300 条显示上限，请缩小卖家范围或使用完整快照。',
+        limited: true, capped: true, minimumCount: Math.max(CM_PAGE_LIMIT, count) };
+    }
+    if (offers.length !== count || offers.some(row => !row) || new Set(offers.map(o => o.id)).size !== count) {
+      return { error: 'Cardmarket 有无法核实或重复的挂单，跳过该卡。', limited: true };
+    }
+    return { offers, limited: false, direct: true, captured: Date.now() };
+  }
+
+  async function collectCMPage(query, ready, progress) {
+    const visible = e => !!e?.getClientRects().length && !e.hidden;
+    const rows = () => [...document.querySelectorAll('#table .article-row')];
+    const more = () => document.getElementById('loadMoreButton');
+    const capped = () => visible(document.getElementById('MaxResultsReachedNotice'));
+    const verify = () => {
+      ready();
+      if (!location.pathname.startsWith(`/en/${CM_GAMES[query.game]}/Products/`) ||
+          !cmFieldsMatch(cmFilterState(document), query)) {
+        throw new Error('Cardmarket 返回的卡牌或筛选范围不符，已停止。请检查个人筛选和所选卡面。');
+      }
+      if (visible(document.querySelector('#loadMore .alert-danger, #table .alert-danger'))) {
+        throw new Error('Cardmarket 未能完整加载挂单，已停止。');
+      }
+    };
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const initial = Date.now();
+    while (!document.querySelector('#FilterForm') && Date.now() - initial < 5000) {
+      ready();
+      await pause(250);
+    }
+    ready();
+    const fields = cmFilterState(document);
+    if (fields.id === String(query.product_id) && location.pathname.startsWith(`/en/${CM_GAMES[query.game]}/Products/`)) {
+      // Cardmarket can drop an unsupported language from the URL and then display other languages.
+      if (fields.languageOptions.length && !fields.languageOptions.includes(String(query.language_id))) {
+        return { error: '此商品不提供所选语言，已跳过该项。' };
+      }
+      if (query.foil && fields.foil == null) return { error: '此商品无法单独筛选闪卡，已跳过该项。' };
+    }
+    verify();
+    if (!fields.languageLabel) throw new Error('Cardmarket 页面缺少所选语言名称，无法核对挂单。');
+    if (!document.getElementById('table')) throw new Error('Cardmarket 未显示报价表，请核对商品页。');
+    let previous = [];
+    for (;;) {
+      verify();
+      const current = rows();
+      const count = current.length;
+      progress(count);
+      if (capped() || count >= CM_PAGE_LIMIT) {
+        const seenIds = current.map(row => /^articleRow(\d+)$/.exec(row.id)?.[1]);
+        if (seenIds.some(id => !id) || new Set(seenIds).size !== count) {
+          return { error: '达到上限前已出现重复或不明挂单，已跳过该项。', limited: true };
+        }
+        return { ...cmQuote([], count, true), seenIds, countryOptions: fields.countryOptions, typeOptions: fields.typeOptions };
+      }
+      if (previous.some((id, index) => current[index]?.id !== id)) return cmQuote([], Math.max(1, count));
+      const button = more();
+      if (!visible(button)) {
+        if (previous.length && count <= previous.length) throw new Error('翻页没有增加有效行，无法确认报价完整。');
+        if (!count && !/no (?:matching |available )?(?:articles|offers|results|items)/i.test(text(document.getElementById('table')))) {
+          return { error: 'Cardmarket 未显示可验证的挂单。' };
+        }
+        return cmQuote(current.map(row => cmOffer(row, query, fields.languageLabel)), count);
+      }
+      if (!count || button.disabled || button.form?.dataset.ajaxAction !== 'Product_LoadMoreArticles') {
+        throw new Error('Cardmarket 翻页按钮不可用，已停止。');
+      }
+      previous = current.map(row => row.id);
+      // Only the normal, visible Show more control on the requested product page.
+      await pause(2200);
+      verify();
+      if (!visible(button) || button.disabled || rows().length !== count) {
+        throw new Error('报价页已在其他操作中变动，请重新预览。');
+      }
+      button.click();
+      const started = Date.now();
+      while (!capped() && (rows().length <= count || (visible(more()) && more().disabled))) {
+        ready();
+        if (Date.now() - started > 20000) throw new Error('Cardmarket 翻页超时，请检查网站提示后再继续。');
+        await pause(300);
+      }
+      await pause(450);
+    }
+  }
+
+  // A partial page is never an input to a price. If the form exposes all the relevant
+  // choices, try non-overlapping groups and require every group to be complete.
+  function cmSubqueries(query, quote) {
+    const all = Object.keys(CM_COUNTRIES);
+    const options = new Set(quote.countryOptions);
+    const requested = cmCountries(query);
+    if (query.country === 'ALL' && options.size === all.length &&
+        all.every(code => options.has(String(CM_COUNTRIES[code][0]))) && requested.length !== 1) {
+      const order = [...new Set(['DE', 'IT', 'FR', 'ES', 'GB', 'NL', 'PL', 'AT', ...all])];
+      const countries = requested.length ? requested : order;
+      return [0, 1].map(parity => ({ ...query, countryGroup: countries.filter((_, i) => i % 2 === parity) }));
+    }
+    if ([...(quote.typeOptions ?? [])].sort().join(',') !== '0,1,2') return [];
+    const types = query.type === 'all' ? ['private', 'professional']
+      : query.type === 'professional' ? ['professionalOnly', 'powerseller'] : [];
+    return types.map(type => ({ ...query, type }));
+  }
+
+  async function cmCompleteQuote(query, read, split, extend = () => {}) {
+    let remaining = split ? CM_EXTRA_PAGES : 0;
+    async function visit(scope) {
+      const page = await read(scope);
+      if (!page.capped || remaining < 2) return page;
+      const parts = cmSubqueries(scope, page);
+      if (!parts.length) return page;
+      remaining -= parts.length;
+      extend(parts.length);
+      const offers = [], ids = new Set();
+      let captured = Date.now(), segments = 0;
+      for (const part of parts) {
+        const child = await visit(part);
+        if (child.error || child.limited) return { error: child.error || '分组行情不完整。', limited: true };
+        for (const offer of child.offers) {
+          if (!offer.id || ids.has(String(offer.id)) || !cmInScope(offer, part)) {
+            return { error: '分组中出现重复挂单或筛选范围不符，已跳过该项。', limited: true };
+          }
+          ids.add(String(offer.id));
+          offers.push(offer);
+        }
+        captured = Math.min(captured, child.captured);
+        segments += child.segments ?? 1;
+      }
+      if (offers.length < page.minimumCount || page.seenIds?.some(id => !ids.has(String(id)))) {
+        return { error: '分组读取期间有挂单消失，无法确认报价完整，请重新预览该卡。', limited: true };
+      }
+      return { offers, direct: true, limited: false, segments, captured };
+    }
+    return visit(query);
+  }
+
+  // The two origins communicate via short-lived userscript storage. Only public
+  // product filters go in a request. Seller lists and ManaBase row IDs stay local.
+  const CM_JOB = 'p9.manabase.quotes.';
+  const CM_WAIT = 150000;
+
+  function observeCMValue(key) {
+    let received = false, value, listener;
+    if (typeof GM_addValueChangeListener === 'function' && typeof GM_removeValueChangeListener === 'function') {
+      listener = GM_addValueChangeListener(key, (_key, _before, after) => { value = after; received = true; });
+    }
+    return {
+      read: () => received ? value : GM_getValue(key, null),
+      close() { if (listener != null) GM_removeValueChangeListener(listener); },
+    };
+  }
+
+  function cardmarketSession(requests, config, signal, status) {
+    if (!normalName(config.ownSeller)) throw new Error('请先在「竞争对手」中填入本店 Cardmarket 用户名，用于排除自己的挂单。');
+    if (typeof GM_openInTab !== 'function' || typeof GM_deleteValue !== 'function' ||
+        typeof GM_getValue !== 'function' || typeof GM_setValue !== 'function') {
+      throw new Error('Cardmarket 分页需要用 Tampermonkey 安装完整脚本并授予两个网站的访问权限。');
+    }
+    const session = crypto.randomUUID();
+    const key = CM_JOB + session;
+    const results = new Map();
+    for (const request of requests.values()) cardmarketUrl(request, session);
+    const limit = config.splitMarkets ? `达到 300 条时按国家或卖家类型拆分，每组最多追加 ${CM_EXTRA_PAGES} 次查询。` :
+      '达到 300 条的组将被跳过。';
+    if (!window.confirm(`将打开一个 Cardmarket 商品页标签，依次读取 ${requests.size} 组报价。${limit}\n只读取页面，不改价、不保存站点筛选。请勿在读取时手动翻页。继续？`)) {
+      throw new DOMException('取消读取', 'AbortError');
+    }
+    const result = observeCMValue(key + '.result');
+    let tab, serial = 0, lastTime = 0, total = requests.size, closed = false;
+    async function readPage(query) {
+      if (lastTime) await waitForMarket(Math.max(0, 3000 - (Date.now() - lastTime)), signal);
+      signal.throwIfAborted();
+      const job = { index: ++serial, total, query, at: Date.now() };
+      const scope = query.countryGroup ? `${query.countryGroup.length} 个国家` : query.country;
+      status(`读取 Cardmarket · ${serial} / ${total} · ${scope} · #${query.product_id}`);
+      GM_setValue(key, job);
+      if (!tab) tab = GM_openInTab(cardmarketUrl(query, session), { active: true, insert: true, setParent: true });
+      for (;;) {
+        signal.throwIfAborted();
+        const message = result.read();
+        if (message?.index === serial) {
+          GM_deleteValue(key + '.result');
+          if (message.error) throw new Error(message.error);
+          const quote = message.quote;
+          if (!quote || !(quote.error || quote.direct && Array.isArray(quote.offers) && quote.offers.length < CM_PAGE_LIMIT)) {
+            throw new Error('未收到可验证的 Cardmarket 行情。');
+          }
+          lastTime = Date.now();
+          return quote;
+        }
+        if (tab?.closed) throw new Error('Cardmarket 报价标签已关闭。可点击「继续读取」。');
+        if (Date.now() - job.at > CM_WAIT) {
+          throw new Error('Cardmarket 未响应。请在原网站检查验证提示、登录和脚本权限，然后点「继续读取」。');
+        }
+        await waitForMarket(450, signal);
+      }
+    }
+    function close() {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('pagehide', close);
+      result.close();
+      GM_deleteValue(key);
+      GM_deleteValue(key + '.result');
+      results.clear();
+    }
+    window.addEventListener('pagehide', close);
+    return {
+      async read(query) {
+        if (closed) throw new Error('报价任务已结束。');
+        if (!results.has(query.key)) {
+          const quote = await cmCompleteQuote(query, readPage, config.splitMarkets, count => { total += count; });
+          results.set(query.key, quote);
+        }
+        return results.get(query.key);
+      },
+      close,
+    };
+  }
+
+  async function serveCardmarketPage() {
+    const session = /^#p9-quotes-([a-f\d-]{36})$/.exec(location.hash)?.[1];
+    if (!session || typeof GM_getValue !== 'function' || typeof GM_setValue !== 'function') return;
+    const key = CM_JOB + session;
+    const observer = observeCMValue(key);
+    try {
+      await serveCMJob(session, key, observer);
+    } finally {
+      observer.close();
+    }
+  }
+
+  async function serveCMJob(session, key, observer) {
+    const job = observer.read();
+    if (!job || !Number.isInteger(job.index) || Date.now() - job.at > CM_WAIT) return;
+    const original = location.href;
+    const bar = document.createElement('aside');
+    bar.id = 'p9-cm-status';
+    bar.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:14px;background:#142235;color:white;padding:14px;border-radius:8px;font:14px/1.5 system-ui;box-shadow:0 5px 25px #0003;max-width:95vw';
+    const label = document.createElement('span'), stop = document.createElement('button');
+    const title = `P9 Pricing · ${job.index} / ${job.total}`;
+    label.textContent = `${title} · 正在核对 Cardmarket 筛选…`;
+    let cancelled = false;
+    stop.type = 'button';
+    stop.textContent = '停止读取';
+    stop.style.cssText = 'border:0;padding:6px 10px;white-space:nowrap;border-radius:5px;color:#171717;background:#ffc143';
+    stop.addEventListener('click', () => { cancelled = true; stop.disabled = true; });
+    bar.append(label, stop);
+    document.body.append(bar);
+    function ready() {
+      if (cancelled) throw new Error('已从 Cardmarket 停止，剩余行可稍后继续读取。');
+      if (location.href !== original || Date.now() - job.at > CM_WAIT || observer.read()?.index !== job.index) {
+        throw new Error('报价任务已结束或页面已变更。');
+      }
+    }
+    try {
+      const quote = await collectCMPage(job.query, ready, count => {
+        label.textContent = `${title} · 已读 ${count} 条 · 请勿切换筛选`;
+      });
+      ready();
+      GM_setValue(key + '.result', { index: job.index, quote });
+      label.textContent = quote.error ? `${title} · ${quote.error}` : `${title} · 已核对 ${quote.offers.length} 条`;
+    } catch (error) {
+      if (observer.read()?.index === job.index) {
+        GM_setValue(key + '.result', { index: job.index, error: error.message });
+      }
+      label.textContent = `${title} · ${error.message}`;
+      stop.remove();
+      return;
+    }
+    // Keep one visible tab for the explicit batch. Never follow a URL supplied by a website.
+    while (location.href === original && Date.now() - job.at < CM_WAIT) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const next = observer.read();
+      if (!next || location.href !== original) {
+        bar.remove();
+        if (location.href === original && !next) window.close();
+        return;
+      }
+      if (cancelled) {
+        if (next.index > job.index) GM_setValue(key + '.result', { index: next.index, error: '已从 Cardmarket 停止。' });
+        if (next.index > job.index) return;
+        continue;
+      }
+      if (next.index === job.index + 1) {
+        location.replace(cardmarketUrl(next.query, session));
+        return;
+      }
+    }
+    bar.remove();
+  }
 
   function minorUnits(value) {
     if (typeof value !== 'string' && typeof value !== 'number') return null;
@@ -490,8 +922,9 @@
   function newPriceRule(id, name, source, profile) {
     return {
       id, name, source, profile, indicator: 'trend', selection: 'percentile', position: 20,
-      minMatches: 1, percent: 100, offset: '0.00', round: 1, condition: false,
-      operation: 'max', inputs: [], percentile: 50, requireAll: true,
+      minMatches: 1, minSellers: 1, strictLanguage: true, nmMatchesEx: false,
+      percent: 100, offset: '0.00', round: 1, condition: false,
+      operation: 'max', inputs: [], percentile: 50, requireAll: true, minInputs: 1,
     };
   }
 
@@ -499,7 +932,7 @@
     const settings = meta.settings || {};
     const fallback = settings.min_price ?? '0.10';
     const rarities = String(game) === '22'
-      ? ['Common', 'Uncommon', 'Rare', 'Epic', 'Showcase', 'Signed Showcase', 'Radiance', 'Promo']
+      ? ['Common', 'Uncommon', 'Rare', 'Epic', 'Showcase', 'Overnumbered', 'Signed Showcase', 'Radiance', 'Promo']
       : ['Basic Land', 'Token', 'Common', 'Uncommon', 'Rare', 'Mythic', 'Epic', 'Legendary', 'Special', 'Masterpiece'];
     const floors = [{ rarity: 'Other', regular: fallback, foil: fallback }];
     for (const rarity of rarities) {
@@ -516,7 +949,8 @@
       version: 1, game: String(game), currency: meta.currency, active: 'listing', foilRule: '',
       competitors: [professional, everyone], rules: [listing, pro15, all20, trend], floors,
       conditions: { MT: 100, NM: 100, EX: 90, GD: 80, LP: 70, PL: 55, PO: 40, ...settings.conditions },
-      strictMarket: false, gbpRate: '',
+      strictMarket: false, gbpRate: '', marketSource: 'manabase', ownSeller: '',
+      reviewDrop: 20, reviewSpread: 0, splitMarkets: true, zeroFoilUsesRegular: false,
     };
   }
 
@@ -542,6 +976,10 @@
     };
     const profiles = checkList(config.competitors, '竞争对手组');
     const ids = checkList(config.rules, '定价策略');
+    if (!['manabase', 'cardmarket'].includes(config.marketSource ?? 'manabase') ||
+        typeof (config.ownSeller ?? '') !== 'string' || (config.ownSeller || '').length > 100 ||
+        !integer(config.reviewDrop ?? 20, 0, 100) || !integer(config.reviewSpread ?? 0, 0, 1000) ||
+        !bool(config.splitMarkets ?? true) || !bool(config.zeroFoilUsesRegular ?? false)) throw new Error('请检查报价来源、底价设置或复核阈值。');
     if (!ids.has(config.active) || (config.foilRule !== '' && !ids.has(config.foilRule)) || !bool(config.strictMarket)) {
       throw new Error('请检查当前定价策略和样本设置。');
     }
@@ -585,13 +1023,19 @@
         throw new Error(`请检查 ${r.name} 的倍率、加减金额和取整方式。`);
       }
       if (r.source === 'offers' && (!profiles.has(r.profile) || !Object.hasOwn(OFFER_MODES, r.selection) ||
-          !integer(r.position, r.selection === 'percentile' ? 0 : 1, r.selection === 'rank' ? 100000 : 100) ||
-          !integer(r.minMatches, 1, 100000))) throw new Error(`请检查 ${r.name} 的竞争对手、排名和样本数。`);
+          !integer(r.position, ['percentile', 'ptPercentile'].includes(r.selection) ? 0 : 1, r.selection === 'rank' ? 100000 : 100) ||
+          !integer(r.minMatches, 1, 100000) || !integer(r.minSellers ?? 1, 1, 100000) ||
+          !bool(r.strictLanguage ?? true) || !bool(r.nmMatchesEx ?? false))) {
+        throw new Error(`请检查 ${r.name} 的竞争对手、排名和样本数。`);
+      }
       if (r.source === 'guide' && !Object.hasOwn(GUIDE_LABELS, r.indicator)) throw new Error(`${r.name} 的 CM 参考价无效。`);
       if (r.source === 'compare') {
         if (!Object.hasOwn(PRICE_MODES, r.operation) || !integer(r.percentile, 0, 100) || !bool(r.requireAll) ||
             !Array.isArray(r.inputs) || r.inputs.length < 2 || new Set(r.inputs).size !== r.inputs.length) {
           throw new Error(`${r.name} 需要至少两个不同的输入和有效的比较方式。`);
+        }
+        if (r.operation !== 'first' && !r.requireAll && !integer(r.minInputs ?? 1, 1, r.inputs.length)) {
+          throw new Error(`${r.name} 的最低有效报价数须为 1 到 ${r.inputs.length} 的整数。`);
         }
         for (const ref of r.inputs) {
           if (typeof ref !== 'string') throw new Error(`${r.name} 的输入无效。`);
@@ -608,7 +1052,8 @@
 
   function pricePlan(config, rootId) {
     const rules = new Map(config.rules.map(rule => [rule.id, rule]));
-    const competitors = new Map(config.competitors.map(p => [p.id, { ...p, excluded: new Set(sellerList(p.blacklist)) }]));
+    const competitors = new Map(config.competitors.map(p => [p.id, { ...p,
+      excluded: new Set([...sellerList(p.blacklist), normalName(config.ownSeller)].filter(Boolean)) }]));
     const ordered = new Map(), countries = new Set(), guides = new Set();
     // Named rules form a DAG. Evaluate a shared input only once, before all its consumers.
     function include(id) {
@@ -644,8 +1089,9 @@
     return sorted[percentileIndex(sorted.length, percentile)];
   }
 
-  function matchOffers(offers, profile, item) {
+  function matchOffers(offers, profile, item, rule = {}) {
     const condition = CONDITIONS.indexOf(item.condition);
+    const worst = rule.nmMatchesEx && item.condition === 'NM' && !profile.exactCondition ? CONDITIONS.indexOf('EX') : condition;
     const results = [];
     const ids = new Set();
     for (const offer of offers) {
@@ -653,10 +1099,11 @@
       const grade = CONDITIONS.indexOf(offer.condition);
       const price = minorUnits(offer.price);
       if (!seller || profile.excluded.has(seller) || offer.own || offer.signed || offer.altered || offer.playset) continue;
-      if (grade < 0 || grade > condition || (profile.exactCondition && grade !== condition) || !(price > 0)) continue;
+      if (grade < 0 || grade > worst || (profile.exactCondition && grade !== condition) || !(price > 0)) continue;
       if (profile.countries.length && !profile.countries.includes(offer.country)) continue;
       if (offer.foil != null && offer.foil !== item.foil) continue;
-      if (offer.language_id != null && offer.language_id !== item.language_id) continue;
+      if (offer.language_id != null && offer.language_id !== item.language_id &&
+          !(rule.strictLanguage === false && offer.language_id === 1)) continue;
       if (offer.id && item.article_id && String(offer.id) === String(item.article_id)) continue;
       if (!Number.isInteger(offer.quantity) || offer.quantity < profile.minQuantity) continue;
       if (profile.minSales && (!Number.isInteger(offer.sales) || offer.sales < profile.minSales)) continue;
@@ -678,32 +1125,100 @@
     });
   }
 
+  function offerScopes(profile, item, rule) {
+    const codes = profile.countries.length ? profile.countries : ['ALL'];
+    return rule.strictLanguage === false && item.language_id !== 1
+      ? [...codes, ...codes.map(code => `${code}:en`)] : codes;
+  }
+
+  // Ask once for the union of the inputs sharing a printing. Reapply each group's
+  // actual restrictions after collecting the offers, before determining any rank.
+  function planQuoteBatch(entries, config) {
+    const plans = new Map(), requests = new Map();
+    for (const entry of entries) {
+      const { item } = entry;
+      const id = item.foil && config.foilRule ? config.foilRule : config.active;
+      if (!plans.has(id)) plans.set(id, pricePlan(config, id));
+      entry.plan = plans.get(id);
+      entry.scopes = new Map();
+      for (const rule of entry.plan.ordered.values()) {
+        if (rule.source !== 'offers') continue;
+        const profile = entry.plan.competitors.get(rule.profile);
+        const condition = rule.nmMatchesEx && item.condition === 'NM' && !profile.exactCondition ? 'EX' : item.condition;
+        for (const scope of offerScopes(profile, item, rule)) {
+          const country = scope.split(':')[0];
+          const language = scope.endsWith(':en') ? 1 : item.language_id;
+          const identity = { product_id: item.product_id, language_id: language, foil: item.foil };
+          const key = `${marketKey(identity)}:${country}`;
+          const query = requests.get(key) || {
+            ...identity, country, key, game: config.game, currency: config.currency, condition,
+            type: profile.type, reputation: profile.reputation || 5,
+          };
+          if (CONDITIONS.indexOf(condition) > CONDITIONS.indexOf(query.condition)) query.condition = condition;
+          if (profile.type !== query.type) query.type = 'all';
+          query.reputation = Math.max(query.reputation, profile.reputation || 5);
+          requests.set(key, query);
+          entry.scopes.set(scope, query);
+        }
+      }
+    }
+    return requests;
+  }
+
+  function pricingProfile(data, game, currency, countries) {
+    if (data?.format === 'p9-pricing-profile-set-v1') {
+      const selected = data.games?.[String(game)];
+      if (!selected || !data.common) throw new Error('配置包中没有当前游戏的底价和策略。');
+      data = { ...data.common, game: String(game), floors: selected.floors, active: selected.active };
+    }
+    validatePricing(data, game, currency, countries);
+    return {
+      marketSource: 'manabase', ownSeller: '', reviewDrop: 20, reviewSpread: 0,
+      splitMarkets: true, zeroFoilUsesRegular: false, ...data,
+      rules: data.rules.map(rule => ({ minSellers: 1, minInputs: 1, strictLanguage: true, nmMatchesEx: false, ...rule })),
+    };
+  }
+
   function offerReference(rule, profile, item, markets, strictMarket) {
-    const requested = profile.countries.length ? profile.countries : ['ALL'];
+    const requested = offerScopes(profile, item, rule);
     const offers = [];
     const limited = [];
-    let incomplete = false;
+    let incomplete = false, segments = 0, split = false;
     for (const code of requested) {
       const quote = markets.get(code);
-      if (!quote || quote.error) return { reason: `${code} · ${quote?.error || '未取得报价'}` };
+      if (!quote || quote.error) return { reason: `${code} · ${quote?.error || '未取得报价'}`,
+        sample: quote?.limited ? '行情不全，已跳过' : '', incomplete: !!quote?.limited };
+      if (quote.direct) {
+        segments += quote.segments || 1;
+        if (quote.segments > 1) split = true;
+      }
       if (quote.limited) limited.push(code);
       if (quote.incomplete) incomplete = true;
       offers.push(...quote.offers);
     }
     const sample = limited.length ? `${limited.join('/')} ${incomplete ? '行情截断或漏项，可能缺少更低价' : '只返回低价样本'}` : '';
-    if (sample && strictMarket) return { reason: `${sample}，已启用完整行情要求`, sample };
-    const matched = matchOffers(offers, profile, item);
+    if (sample && (strictMarket || rule.selection !== 'rank' || incomplete)) {
+      return { reason: `${sample}，无法确认排名。请用 Cardmarket 分页或完整快照。`, sample, incomplete };
+    }
+    const matched = matchOffers(offers, profile, item, rule);
     const count = matched.length;
-    const stats = `${profile.name} · 匹配 ${count}/${offers.length}`;
-    if (count < rule.minMatches) return { reason: `${stats}，至少需 ${rule.minMatches} 条`, sample };
-    const rank = rule.selection === 'rank' ? Math.min(count, rule.position) : percentileIndex(count, rule.position) + 1;
+    const shops = new Set(matched.map(offer => offer.seller)).size;
+    const source = split ? `CM 分组 ${segments} 组 · ` : segments ? 'CM 分页 · ' : '';
+    const stats = `${profile.name} · ${source}匹配 ${count}/${offers.length} · ${shops} 家`;
+    const evidence = { sample, incomplete, count, shops, total: offers.length, segments };
+    if (count < rule.minMatches) return { ...evidence, reason: `${stats}，至少需 ${rule.minMatches} 条` };
+    if (shops < (rule.minSellers ?? 1)) return { ...evidence, reason: `${stats}，至少需 ${rule.minSellers} 家` };
+    if (sample && count < rule.position) return { ...evidence, reason: `${stats}，样本不足以确定第 ${rule.position} 条` };
+    const rank = rule.selection === 'rank' ? Math.min(count, rule.position)
+      : rule.selection === 'ptPercentile' ? Math.min(count, Math.floor(count * rule.position / 100) + 1)
+      : percentileIndex(count, rule.position) + 1;
     if (rule.selection === 'cheapestMean') {
       const average = combinePrices(matched.slice(0, rank).map(o => o.cents), 'mean');
-      return { base: average, detail: `${stats} · 前 ${rule.position}% 均价（${rank} 条）`, sample, incomplete };
+      return { ...evidence, rank, base: average, detail: `${stats} · 前 ${rule.position}% 均价（${rank} 条）` };
     }
     const offer = matched[rank - 1];
-    const position = rule.selection === 'rank' ? `第 ${rule.position} 低` : `P${rule.position}`;
-    return { base: offer.cents, detail: `${stats} · ${position} → #${rank} · ${offer.name} (${offer.country})`, sample, incomplete };
+    const position = rule.selection === 'rank' ? `第 ${rule.position} 低` : `${rule.selection === 'ptPercentile' ? 'PT ' : ''}P${rule.position}`;
+    return { ...evidence, rank, base: offer.cents, detail: `${stats} · ${position} → #${rank} · ${offer.name} (${offer.country})` };
   }
 
   function calculatePrice(plan, item, markets = new Map()) {
@@ -711,8 +1226,11 @@
     const trace = new Map();
     const finish = item.foil ? 'foil' : 'regular';
     const floorRow = config.floors.find(f => rarityKey(f.rarity) === rarityKey(item.rarity));
-    const floor = Math.max(2, minorUnits(floorRow?.[finish]) ?? minorUnits(config.floors[0][finish]));
-    const outcome = { floor, trace, cents: null, limited: false, partial: false, fallback: false };
+    const selectedFloor = minorUnits(floorRow?.[finish]) == null ? config.floors[0] : floorRow;
+    const regularMinimum = !!(item.foil && config.zeroFoilUsesRegular && minorUnits(selectedFloor.foil) === 0);
+    const floor = Math.max(2, regularMinimum ? minorUnits(selectedFloor.regular) ?? minorUnits(config.floors[0].regular)
+      : minorUnits(selectedFloor[finish]));
+    const outcome = { floor, regularMinimum, trace, cents: null, limited: false, partial: false, fallback: false };
     if (item.currency !== config.currency || !CONDITIONS.includes(item.condition) || typeof item.foil !== 'boolean') {
       return { ...outcome, reason: '币种、品相或卡面类型不匹配' };
     }
@@ -733,20 +1251,35 @@
         dependencies = rule.inputs.map(id => trace.get(id));
         const valid = dependencies.filter(t => t.cents != null);
         const missing = rule.inputs.length - valid.length;
+        const required = rule.operation === 'first' ? 1 : rule.requireAll ? rule.inputs.length : rule.minInputs ?? 1;
         const method = rule.operation === 'percentile' ? `P${rule.percentile}` : PRICE_MODES[rule.operation];
         if (rule.operation === 'first' && valid.length) {
           const position = dependencies.indexOf(valid[0]) + 1;
           ref = { base: valid[0].cents, detail: `优先级 #${position} · ${valid[0].name}`, fallback: position > 1 };
           dependencies = [valid[0]];
-        } else if (!valid.length || (rule.requireAll && missing)) {
-          ref = { reason: `${method} · ${missing}/${rule.inputs.length} 个输入缺价` };
+        } else if (valid.length < required) {
+          ref = { reason: `${method} · ${missing}/${rule.inputs.length} 个输入缺价，至少需 ${required} 项有效价` };
         } else {
-          ref = { base: combinePrices(valid.map(t => t.cents), rule.operation, rule.percentile), partial: missing > 0,
-            detail: `${method} · ${valid.map(t => t.name).join(' / ')}${missing ? ` · 跳过 ${missing} 项` : ''}` };
+          const base = combinePrices(valid.map(t => t.cents), rule.operation, rule.percentile);
+          const orderedInputs = [...valid].sort((a, b) => a.cents - b.cents);
+          let contributors = valid;
+          if (rule.operation === 'median') {
+            contributors = orderedInputs.slice(Math.floor((valid.length - 1) / 2), Math.floor(valid.length / 2) + 1);
+          } else if (rule.operation !== 'mean') contributors = valid.filter(t => t.cents === base);
+          const used = contributors.map(t => t.name).join(' / ');
+          ref = { base, partial: missing > 0,
+            detail: `${method} · 有效 ${valid.length}/${rule.inputs.length} · 取自 ${used}${missing ? ` · 跳过 ${missing} 项` : ''}` };
+          if (config.reviewSpread > 0 && valid.length > 1) {
+            // Differences entirely below the applicable floor do not affect the listing price.
+            const prices = valid.map(t => Math.max(t.cents, floor));
+            const low = Math.min(...prices), high = Math.max(...prices);
+            ref.wideSpread = 100 * (high - low) >= config.reviewSpread * low;
+            if (ref.wideSpread) ref.detail += ` · 输入价差 ${Math.floor(100 * (high - low) / low)}%`;
+          }
         }
       }
       const line = { ...ref, name: rule.name, cents: null, limited: !!ref.sample };
-      for (const flag of ['limited', 'incomplete', 'partial', 'fallback']) {
+      for (const flag of ['limited', 'incomplete', 'partial', 'fallback', 'wideSpread']) {
         if (dependencies.some(input => input[flag])) line[flag] = true;
         if (rule.id === rootId && line[flag]) outcome[flag] = true;
       }
@@ -763,7 +1296,11 @@
     }
     const final = trace.get(rootId);
     if (final.cents == null) return { ...outcome, reason: final.reason };
-    return { ...outcome, cents: Math.max(floor, final.cents), floored: final.cents < floor, beforeFloor: final.cents };
+    const cents = Math.max(floor, final.cents), old = minorUnits(item.price), threshold = config.reviewDrop ?? 20;
+    const largeDrop = threshold > 0 && old > cents && 100 * (old - cents) >= threshold * old;
+    const reviewFloor = String(config.game) === '22' && ['signed showcase', 'overnumbered'].includes(rarityKey(item.rarity)) &&
+      !(minorUnits(floorRow?.[finish]) > 0);
+    return { ...outcome, cents, floored: final.cents < floor, beforeFloor: final.cents, largeDrop, reviewFloor };
   }
 
   function pricingItem(row, meta, scope) {
@@ -1144,15 +1681,11 @@
     };
   }
 
-  async function previewPrices(entries, config, api, file, cache, controller, status) {
+  async function previewPrices(entries, config, api, file, cache, controller, status, directFactory = cardmarketSession) {
     const { signal } = controller;
-    const plans = new Map();
-    for (const entry of entries) {
-      const id = entry.item.foil && config.foilRule ? config.foilRule : config.active;
-      if (!plans.has(id)) plans.set(id, pricePlan(config, id));
-      entry.plan = plans.get(id);
-    }
-    await fillPriceData(api, entries, config, signal, status);
+    const requests = planQuoteBatch(entries, config);
+    const direct = !file && requests.size && config.marketSource === 'cardmarket'
+      ? directFactory(requests, config, signal, status) : null;
     const read = quoteReader(api, file, cache);
     let next = 0, completed = 0, fatal;
     async function worker() {
@@ -1160,21 +1693,22 @@
         const entry = entries[next++];
         const markets = new Map();
         try {
-          for (const country of entry.plan.countries) {
+          for (const [scope, query] of entry.scopes) {
             try {
-              markets.set(country, await read(entry.item, country, signal));
+              const quote = direct ? await direct.read(query) : await read(query, query.country, signal);
+              markets.set(scope, quote);
             } catch (error) {
-              if (file || signal.aborted || [401, 403, 429].includes(error.status)) throw error;
+              if (direct || file || signal.aborted || [401, 403, 429].includes(error.status)) throw error;
               // The strategy decides whether a missing country can be replaced by an independent input.
-              markets.set(country, { error: error.message || '读取失败' });
+              markets.set(scope, { error: error.message || '读取失败' });
             }
           }
           signal.throwIfAborted();
           entry.result = calculatePrice(entry.plan, entry.item, markets);
-          entry.previewed = Date.now();
+          entry.previewed = Math.min(Date.now(), ...[...markets.values()].filter(m => m.direct).map(m => m.captured));
         } catch (error) {
           if (signal.aborted) return;
-          if ([401, 403, 429].includes(error.status)) {
+          if (direct || file || [401, 403, 429].includes(error.status)) {
             fatal = error;
             controller.abort();
             return;
@@ -1186,9 +1720,14 @@
         if (completed % 40 === 0) await new Promise(resolve => setTimeout(resolve, 0));
       }
     }
-    await Promise.all([worker(), worker()]);
-    if (fatal) throw fatal;
-    signal.throwIfAborted();
+    try {
+      await fillPriceData(api, entries, config, signal, status);
+      await (direct ? worker() : Promise.all([worker(), worker()]));
+      if (fatal) throw fatal;
+      signal.throwIfAborted();
+    } finally {
+      direct?.close();
+    }
   }
 
   function samePriceRow(before, after, checkPrice = true) {
@@ -1290,13 +1829,14 @@
     const amount = cents => cents == null ? '' : (cents / 100).toFixed(2);
     // Treat imported names and Manabase text as literal content in spreadsheet applications.
     const literal = value => /^[\s\uFEFF]*[=+@\-＝＋＠－]/u.test(String(value ?? '')) ? `'${value}` : value;
-    const extra = new Map();
+    const extra = new Map(), evidence = new Set();
     const rows = entries.map(({ item, blocked, result, plan, saved, failure, pending, previewed }) => {
       const old = minorUnits(item.price);
       const status = failure || blocked || result?.reason || (saved ? 'verified' : pending ? 'pending' :
         !result ? 'not previewed' : old === result.cents ? 'unchanged' : 'proposed');
       const warnings = [result?.floored && 'minimum applied', result?.partial && 'partial comparison', result?.fallback && 'backup used',
-        result?.incomplete ? 'incomplete market' : result?.limited && 'low-price sample'].filter(Boolean).join(' / ');
+        result?.incomplete ? 'incomplete market' : result?.limited && 'low-price sample', result?.largeDrop && 'large drop',
+        result?.reviewFloor && 'check rarity floor', result?.wideSpread && 'wide spread'].filter(Boolean).join(' / ');
       const row = {
         source: item.source, row_id: item.id, product_id: item.product_id, article_id: item.article_id,
         name: item.name, expansion: item.expansion, number: item.number, rarity: item.rarity,
@@ -1309,10 +1849,18 @@
       for (const [id, line] of result?.trace || []) {
         if (!extra.has(id)) extra.set(id, `price | ${line.name} [${id}]`);
         row[extra.get(id)] = amount(line.cents);
+        if (plan?.ordered.get(id)?.source !== 'offers') continue;
+        const fields = { reference: amount(line.base), rank: line.rank, matched: line.count, sellers: line.shops,
+          offers: line.total, cm_groups: line.segments || undefined, issue: line.reason || line.sample };
+        for (const [key, value] of Object.entries(fields)) {
+          const label = `${key} | ${line.name} [${id}]`;
+          evidence.add(label);
+          row[label] = literal(value);
+        }
       }
       return row;
     });
-    return serializeCsv(rows, [...columns, ...extra.values()]);
+    return serializeCsv(rows, [...columns, ...evidence, ...extra.values()]);
   }
 
   if (typeof document === 'undefined') {
@@ -1323,7 +1871,9 @@
       minorUnits, sellerList, pricingDefaults, newCompetitor, newPriceRule, validatePricing, pricePlan,
       matchOffers, checkedMarket, calculatePrice, parseOfferFile, guideForFinish, publicGuide,
       pricingItem, priceEligibility, pricingApi, readStock, filterDraft, stockParams, currentBatch,
-      previewPrices, savePrices, samePriceRow, pricingReport, stockAccess,
+      previewPrices, savePrices, samePriceRow, pricingReport, stockAccess, planQuoteBatch, pricingProfile,
+      cardmarketUrl, cmAmount, cmCount, cmFieldsMatch, cmFilterState, cmOffer, cmQuote, cardmarketSession,
+      cmInScope, cmSubqueries, cmCompleteQuote, collectCMPage,
     };
     return;
   }
@@ -1445,6 +1995,10 @@
     };
   }
 
+  if (location.origin === CM_ORIGIN) {
+    serveCardmarketPage().catch(() => {});
+    return;
+  }
   if (location.origin !== ORIGIN || document.getElementById('p9-manabase')) return;
   const pickstream = document.querySelector('main #pickstream');
   const host = document.createElement('div');
@@ -2597,8 +3151,14 @@
         #pricing footer{border-top:1px solid var(--line);background:var(--soft)}
         #pricing #price-status{flex:1;min-width:155px;overflow-wrap:anywhere;font-size:13px;max-height:78px;overflow:auto}
         #pricing .p-spread{justify-content:space-between}
-        #pricing .p-layout{display:grid;grid-template-columns:minmax(210px,26%) minmax(0,1fr);gap:28px}
-        #pricing .p-library{display:flex;flex-direction:column;gap:5px}
+        #pricing .p-layout{display:grid;grid-template-columns:minmax(210px,26%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;gap:24px}
+        #pricing .p-side{display:flex;flex-direction:column;min-height:0;gap:8px}
+        #pricing .p-library{display:flex;flex-direction:column;gap:5px;overflow:auto}
+        #pricing .p-library button[hidden],#pricing .p-choices [hidden]{display:none}
+        #pricing .p-edit{overflow:auto;min-width:0;padding:0 4px 4px}
+        #pricing .p-formula{background:var(--tint);border-radius:6px;padding:10px 12px;gap:7px;overflow-wrap:anywhere}
+        #pricing .p-formula button,#pricing .p-formula span{font-size:13px;padding:4px 8px;white-space:normal;max-width:100%}
+        #pricing .p-formula span{background:var(--p9-surface);border-radius:4px}
         #pricing .p-library button{background:transparent;border:1px solid transparent;white-space:normal;text-align:left;padding:11px 13px;overflow-wrap:anywhere}
         #pricing .p-library button:hover{background:var(--soft)}
         #pricing .p-library button[aria-pressed=true]{background:var(--tint);border-color:color-mix(in srgb,var(--p9-accent) 65%,var(--line))}
@@ -2640,7 +3200,7 @@
         #pricing .p-results .p-up{color:var(--up)}
         #pricing .p-results .p-down{color:var(--down)}
         #pricing .p-preview{display:flex;flex-direction:column;height:100%;min-height:370px;gap:12px}
-        #pricing .p-preview .p-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #pricing .p-preview .p-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
         #pricing .p-summary{min-width:120px;flex:1;font-size:13px;overflow-wrap:anywhere}
         #pricing .p-preview .p-search{max-width:190px!important}
         #pricing .p-empty{display:grid;place-content:center;min-height:170px;padding:18px;text-align:center}
@@ -2648,6 +3208,8 @@
         @media(max-width:780px){
           #pricing header,#pricing footer,#pricing #price-main{padding:11px 13px}
           #pricing .p-layout,#pricing .p-floor-layout{grid-template-columns:minmax(0,1fr);gap:16px}
+          #pricing .p-layout{height:auto;grid-template-rows:auto auto}
+          #pricing .p-edit{overflow:visible;padding:0}
           #pricing nav{gap:13px;padding:0 13px}
           #pricing nav button{padding:7px 0;font-size:13px}
           #pricing .p-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:175px;overflow:auto}
@@ -2712,7 +3274,7 @@
     const main = get('price-main'), actions = get('price-actions'), notice = get('price-status');
     const nav = [...panel.querySelectorAll('nav button')];
     const contextLabel = get('price-context');
-    const chosen = {};
+    const chosen = {}, librarySearch = {};
     let api, meta, batch, scope, config, key, revision, savedConfig, dirty, view;
     let entries, priceFile, phase, busyMode, controller, stopAfter, changedRows;
     let search = '', filter = 'all';
@@ -2724,6 +3286,7 @@
     const stockLive = () => stockAccess(root).live;
     const getSettings = () => useGmStorage ? GM_getValue(key, '') : localStorage.getItem(key) || '';
     const validate = data => validatePricing(data, api.game, meta.currency, meta.strategy_countries);
+    const loadProfile = data => pricingProfile(data, api.game, meta.currency, meta.strategy_countries);
 
     function node(tag, className = '', ...children) {
       const el = document.createElement(tag);
@@ -2844,7 +3407,8 @@
       }
       if (rule.source === 'guide') return `CM ${GUIDE_LABELS[rule.indicator]} × ${rule.percent}%`;
       const profile = config.competitors.find(p => p.id === rule.profile);
-      const rank = { rank: `#${rule.position}`, percentile: `P${rule.position}`, cheapestMean: `前 ${rule.position}% 均价` };
+      const rank = { rank: `#${rule.position}`, percentile: `P${rule.position}`, ptPercentile: `PT P${rule.position}`,
+        cheapestMean: `前 ${rule.position}% 均价` };
       return `${profile?.name || '选择卖家组'} · ${rank[rule.selection]}`;
     }
 
@@ -2856,9 +3420,27 @@
       const rules = view === 'rules';
       const label = rules ? '策略' : '卖家组';
       const list = config[view];
-      const active = list.find(item => item.id === chosen[view]) || list[0];
+      const active = list.find(item => item.id === chosen[view]) || (rules && list.find(r => r.id === config.active)) || list[0];
       const sidebar = node('div', 'p-library');
-      const editor = node('div');
+      const editor = node('div', 'p-edit');
+      editor.dataset.entry = `${view}/${active.id}`;
+      const searchList = node('input');
+      searchList.type = 'search';
+      searchList.placeholder = `搜索 ${list.length} 个${label}`;
+      searchList.setAttribute('aria-label', `搜索${label}`);
+      searchList.value = librarySearch[view] || '';
+      const empty = node('small', '', '没有匹配项');
+      function narrow() {
+        librarySearch[view] = searchList.value;
+        const q = normalName(searchList.value);
+        let matches = 0;
+        for (const card of sidebar.querySelectorAll('button[aria-pressed]')) {
+          card.hidden = !normalName(card.firstElementChild.textContent).includes(q);
+          if (!card.hidden) matches++;
+        }
+        empty.hidden = !!matches;
+      }
+      searchList.addEventListener('input', narrow);
       const id = () => crypto.randomUUID();
       function add(copy) {
         const prefix = copy ? `${active.name.slice(0, 80)} 副本` : `新${label}`;
@@ -2867,6 +3449,7 @@
         const entry = copy ? { ...structuredClone(active), id: id(), name }
           : rules ? newPriceRule(id(), name, 'offers', config.competitors[0].id) : newCompetitor(id(), name);
         list.push(entry);
+        librarySearch[view] = '';
         chosen[view] = entry.id;
         markDirty();
         render();
@@ -2884,6 +3467,7 @@
           if (config.foilRule === active.id) config.foilRule = '';
         }
         chosen[view] = list[0].id;
+        librarySearch[view] = '';
         markDirty();
         render();
       }
@@ -2904,7 +3488,13 @@
         node('div', 'p-actions', button('复制', () => add(true)), button('删除', remove, 'p-quiet p-danger'))));
       if (rules) ruleEditor(active, editor, titleField);
       else profileEditor(active, editor, titleField);
-      main.append(node('div', 'p-layout', sidebar, editor));
+      main.append(node('div', 'p-layout', node('div', 'p-side', searchList, sidebar, empty), editor));
+      narrow();
+      const selected = activeTitle.parentElement;
+      if (!selected.hidden) {
+        const bottom = selected.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
+        if (bottom > 0) sidebar.scrollTop = bottom + 4;
+      }
     }
 
     function profileEditor(profile, editor, titleField) {
@@ -2939,7 +3529,9 @@
       updateCount();
       editor.append(node('div', 'p-section', edit('本组黑名单', profile, 'blacklist', {
         multiline: true, placeholder: '输入 Cardmarket 用户名，用逗号或换行分隔', onInput: updateCount,
-      }), count));
+      }), count), node('div', 'p-section',
+        edit('本店 Cardmarket 用户名（所有组共用）', config, 'ownSeller', { placeholder: 'Cardmarket 分页时必填' }),
+        node('small', '', '排除自己店铺的挂单。只填公开用户名，不要填写密码或 API 密钥。')));
     }
 
     function ruleEditor(rule, editor, titleField) {
@@ -2963,13 +3555,20 @@
           select('竞争对手组', config.competitors.map(p => [p.id, p.name]), rule.profile, v => change(rule, 'profile', v)),
           select('如何选报价', Object.entries(OFFER_MODES), rule.selection, v => {
             if (v !== 'rank') rule.position = Math.min(100, rule.position);
-            if (v !== 'percentile') rule.position = Math.max(1, rule.position);
+            if (!['percentile', 'ptPercentile'].includes(v)) rule.position = Math.max(1, rule.position);
             change(rule, 'selection', v);
           }),
-          numeric(rank ? '第 N 低价' : '取价位置（%）', rule, 'position', rule.selection === 'percentile' ? 0 : 1, rank ? 100000 : 100),
-          numeric('至少匹配几条报价', rule, 'minMatches', 1, 100000)),
-        node('p', 'p-note', rank ? '从低价数起。第 N 条超出样本时取最后一条，仍须满足最低样本数。' :
-          '报价从低到高排列，按条数向上取整。例如 12 条报价的 P20 取第 3 条。选择前 20% 均价则取前三条的平均值。'));
+          numeric(rank ? '第 N 低价' : '取价位置（%）', rule, 'position',
+            ['percentile', 'ptPercentile'].includes(rule.selection) ? 0 : 1, rank ? 100000 : 100),
+          numeric('至少匹配几条报价', rule, 'minMatches', 1, 100000),
+          numeric('至少几家不同卖家', rule, 'minSellers', 1, 100000)),
+        node('div', 'p-actions',
+          check('严格匹配语言', rule.strictLanguage !== false, on => change(rule, 'strictLanguage', on, false)),
+          check('NM 也接受 EX', !!rule.nmMatchesEx, on => change(rule, 'nmMatchesEx', on, false))),
+        node('small', '', '取消严格语言后会合并同语言与英文挂单。卖家组的「仅相同品相」优先于 NM 也接受 EX。'),
+        node('p', 'p-note', rank ? '从低价数起。第 N 条超出完整报价时取最后一条，仍须满足最低样本数。' :
+          rule.selection === 'ptPercentile' ? '按 PowerTools 客户端的算法，10 条的 P20 取第 3 条。分位数只使用读完的报价。' :
+          '普通百分位向上取整，10 条的 P20 取第 2 条。选择前 20% 均价则取前两条的平均值。'));
       } else if (rule.source === 'guide') {
         reference.append(select('CM 指标', Object.entries(GUIDE_LABELS), rule.indicator, v => change(rule, 'indicator', v)),
           node('small', '', '按卡牌的实际闪卡属性读取。优先使用 Manabase 已提供的同一指标，缺少时读取 CM 每日指南。'));
@@ -2978,6 +3577,20 @@
           select('比较方式', Object.entries(PRICE_MODES), rule.operation, v => change(rule, 'operation', v)));
         if (rule.operation === 'percentile') modes.append(numeric('结果百分位（%）', rule, 'percentile', 0, 100));
         reference.append(modes);
+        if (rule.inputs.length) {
+          const method = rule.operation === 'percentile' ? `P${rule.percentile}` : PRICE_MODES[rule.operation];
+          const formula = node('div', 'p-toolbar p-formula', node('strong', '', method));
+          for (const [i, id] of rule.inputs.entries()) {
+            if (i) formula.append(rule.operation === 'first' ? '→' : '·');
+            if (id.startsWith('cm:')) formula.append(node('span', '', inputName(id)));
+            else {
+              const link = button(inputName(id), () => { librarySearch.rules = ''; chosen.rules = id; render(); });
+              link.title = `编辑策略 · ${inputName(id)}`;
+              formula.append(link);
+            }
+          }
+          reference.append(formula);
+        }
         const inputs = node('div', 'p-choices');
         const refs = config.rules.filter(r => r.id !== rule.id).map(r => r.id).concat(Object.keys(GUIDE_LABELS).map(k => `cm:${k}`));
         for (const id of refs) {
@@ -2987,7 +3600,19 @@
             render();
           }));
         }
-        reference.append(node('strong', '', `选择输入 · 已选 ${rule.inputs.length} 项`), inputs);
+        const inputSearch = node('input');
+        inputSearch.type = 'search';
+        inputSearch.placeholder = '搜索策略或 CM 指标';
+        inputSearch.setAttribute('aria-label', '搜索组合输入');
+        const filterInputs = () => {
+          const query = normalName(inputSearch.value);
+          for (const option of inputs.children) option.hidden = !normalName(option.textContent).includes(query);
+        };
+        inputSearch.addEventListener('input', filterInputs);
+        reference.append(node('div', 'p-toolbar p-spread',
+          node('strong', '', `已选 ${rule.inputs.length} 项 · 可多选，至少 2 项`), inputSearch), inputs);
+        if (rule.operation === 'median') reference.append(node('small', '',
+          '按价格排序，取中间值。偶数项取正中两项的平均价，按最小货币单位四舍五入。'));
         if (rule.operation === 'first') {
           reference.append(node('small', '', '按下方顺序取第一项有报价的结果。启用备用价的行需要手动勾选。'));
           rule.inputs.forEach((id, index) => {
@@ -3004,9 +3629,12 @@
             down.setAttribute('aria-label', `下移 ${inputName(id)}`);
             reference.append(node('div', 'p-toolbar', up, down, node('span', '', `${index + 1}. ${inputName(id)}`)));
           });
-        } else reference.append(check('要求所有输入都有报价', rule.requireAll, on => change(rule, 'requireAll', on)),
-          node('small', '', rule.requireAll ? '缺任意一项就跳过该卡。可嵌套其他组合，保存时会检查循环引用。' :
-            '忽略缺价项，至少需一个有效输入。预览会标记缺项。'));
+        } else {
+          reference.append(check('要求所有输入都有报价', rule.requireAll, on => change(rule, 'requireAll', on)));
+          if (!rule.requireAll) reference.append(numeric('至少几项有有效报价', rule, 'minInputs', 1, Math.max(1, rule.inputs.length)));
+          reference.append(node('small', '', rule.requireAll ? '缺任意一项就跳过该卡。可嵌套其他组合，保存时会检查循环引用。' :
+            '例如选 6 项，要求至少 4 项有报价。仅使用有效价比较，缺项时需手动勾选。'));
+        }
       }
       const pricing = node('div', 'p-grid',
         numeric('价格倍率（%）', rule, 'percent', 0.01, 1000, '0.01'),
@@ -3056,8 +3684,14 @@
       const conditions = node('div', 'p-grid p-conditions', ...CONDITIONS.map(c => numeric(c, config.conditions, c, 1, 200)));
       const options = node('div', '', node('h3', '', '底价规则'),
         node('p', 'p-note', '空格继承同一列的 Other。按完整罕贵度名称匹配，忽略大小写。最终价至少为 0.02。没有有效报价时跳过该卡。'),
+        check('闪卡填 0 时沿用该行普通卡底价（PowerTools）', config.zeroFoilUsesRegular,
+          on => change(config, 'zeroFoilUsesRegular', on, false)),
         node('div', 'p-section', node('strong', '', '品相系数（%）'), conditions,
           node('small', '', '仅影响勾选「套用品相系数」的策略，100 表示原价。')));
+      options.append(node('div', 'p-section', numeric('降价提醒阈值（%）', config, 'reviewDrop', 0, 100),
+        node('small', '', '降幅达到阈值时不自动勾选草稿。设为 0 可关闭。Riftbound 的 Overnumbered 和 Signed Showcase 若没有专属底价，也会提示核对。')));
+      options.append(node('div', 'p-section', numeric('组合价差提醒阈值（%）', config, 'reviewSpread', 0, 1000),
+        node('small', '', '例如填 30，组合中最高价比最低价高出至少 30% 时留待手动勾选。仅提醒时把低于底价的输入视作底价。备用顺序不比较，0 表示关闭。')));
       if (config.currency === 'GBP') options.append(node('div', 'p-section', edit('每日 CM 指南汇率 · 1 EUR = ? GBP', config, 'gbpRate', {
         numeric: true, min: 0, max: 10, step: '0.00000001', placeholder: '自动使用 ECB 参考汇率',
       }), node('small', '', '仅对 CM 每日文件中的欧元金额换算。Manabase 已转换的报价直接使用。')));
@@ -3098,9 +3732,12 @@
 
     function filesEditor() {
       const settings = filePicker('导入策略配置（JSON）', 1024 * 1024, data => {
-        validate(data);
+        data = loadProfile(data);
         if (!window.confirm(`载入 ${data.competitors.length} 个卖家组、${data.rules.length} 条策略和 ${data.floors.length} 行底价？保存设置后生效。`)) return;
         config = data;
+        chosen.rules = config.active;
+        chosen.competitors = config.competitors[0].id;
+        librarySearch.rules = librarySearch.competitors = '';
         markDirty();
         clearResults();
         status('已载入配置。核对后点击「保存设置」。');
@@ -3117,7 +3754,7 @@
         clearResults();
         render();
       }, 'p-quiet');
-      main.append(node('h3', '', '策略与黑名单'), node('p', 'p-note', '配置按游戏和币种保存在当前浏览器。导出文件含黑名单，请自行保管。导入后可先检查，再保存。'),
+      main.append(node('h3', '', '策略与黑名单'), node('p', 'p-note', '配置按游戏和币种保存在当前浏览器。多游戏配置包只载入当前游戏。导出文件含本店用户名和黑名单，请自行保管。'),
         node('div', 'p-section', settings, node('div', 'p-actions', exportSettings, reset)));
       const example = button('下载报价示例', () => {
         const sample = entries[0]?.item;
@@ -3133,14 +3770,14 @@
         status(`已载入 ${priceFile.byCard.size} 个卡牌版本，竞品报价仅使用本文件。`);
       });
       const controls = node('div', 'p-actions', example);
-      if (priceFile) controls.append(button('移除快照，使用 Manabase 行情', () => {
+      if (priceFile) controls.append(button('移除快照，恢复所选行情', () => {
         priceFile = null;
         clearResults();
-        status('已改用 Manabase 行情。');
+        status(config.marketSource === 'cardmarket' ? '已改用 Cardmarket 分页。' : '已改用 Manabase 行情。');
         render();
       }));
       main.append(node('div', 'p-section', node('h3', '', '可选 · 使用自己的完整挂单'),
-        node('p', 'p-note', 'Manabase 的商品页每种语言、闪卡属性和国家范围最多提供 15 条低价挂单。已有更完整的数据时，可在这里导入 24 小时内的同币种快照。按产品编号、语言和卡面匹配，缺少对应版本时跳过该项。'),
+        node('p', 'p-note', '可在「批量定价」选择 Cardmarket 商品页分页。也可在这里导入 24 小时内的同币种完整报价快照，优先于网页来源。按产品编号、语言和卡面匹配，缺少对应版本时跳过该项。'),
         quotes, controls, node('small', '', 'commercial 为 0 私人、1 专业、2 Powerseller。rating 为 1–5（由高至低），0 未评级。ownSeller 用于排除自己的挂单。')));
     }
 
@@ -3156,6 +3793,10 @@
       return rowChanged(entry);
     }
 
+    function needsReview(result) {
+      return result?.largeDrop || result?.reviewFloor || result?.wideSpread;
+    }
+
     function showBreakdown(entry) {
       const { result, item, plan } = entry;
       if (entry.blocked) return node('span', 'p-hint', entry.blocked);
@@ -3168,8 +3809,11 @@
       if (result.limited) summary.push(result.incomplete ? '行情截断或漏项' : '低价样本');
       if (result.partial) summary.push('部分输入缺价');
       if (result.fallback) summary.push('使用备用价');
+      if (result.largeDrop) summary.push(`降价 ≥ ${config.reviewDrop ?? 20}%`);
+      if (result.reviewFloor) summary.push('请核对专属底价');
+      if (result.wideSpread) summary.push(`组合价差 ≥ ${config.reviewSpread}%`);
       if (!summary.length) summary.push(minorUnits(item.price) === result.cents ? '同价' : inputName(plan.rootId));
-      const heading = node('summary', entry.failure || result.reason ? 'p-danger' : '', summary.join(' · '));
+      const heading = node('summary', entry.failure || result.reason || needsReview(result) ? 'p-danger' : '', summary.join(' · '));
       if (!result.trace.size) return node('span', 'p-hint', summary.join(' · '));
       const details = node('details', '', heading);
       for (const [id, line] of result.trace) {
@@ -3186,7 +3830,8 @@
         if (line.sample) calc.append(node('small', '', line.sample));
         details.append(calc);
       }
-      details.append(node('small', '', `${item.rarity || 'Other'} · ${item.foil ? 'Foil' : 'Regular'} 底价 ${money(result.floor)}`));
+      details.append(node('small', '', `${item.rarity || 'Other'} · ${item.foil ? 'Foil' : 'Regular'} 底价 ${money(result.floor)}` +
+        (result.regularMinimum ? '（闪卡填 0，沿用普通卡）' : '')));
       return details;
     }
 
@@ -3223,6 +3868,7 @@
         if (filter === 'skipped' && !(entry.blocked || entry.failure || entry.result?.reason)) return false;
         if (filter === 'limited' && !(entry.result?.limited || entry.result?.partial || entry.result?.fallback)) return false;
         if (filter === 'floor' && !entry.result?.floored) return false;
+        if (filter === 'review' && !needsReview(entry.result)) return false;
         if (filter === 'lower' && !(rowChanged(entry) && entry.result.cents < minorUnits(entry.item.price))) return false;
         if (filter === 'higher' && !(rowChanged(entry) && entry.result.cents > minorUnits(entry.item.price) && entry.item.price != null)) return false;
         if (filter === 'saved' && !entry.saved) return false;
@@ -3310,9 +3956,11 @@
         const newSum = selected.reduce((sum, e) => sum + e.result.cents * e.item.quantity, 0);
         const missing = selected.some(e => minorUnits(e.item.price) == null);
         const sample = selected.filter(e => e.result.limited || e.result.partial || e.result.fallback).length;
+        const alerts = selected.filter(e => needsReview(e.result)).length;
         box.append(node('h3', '', `核对 ${selected.length} 行 · ${missing ? '含未定价行' : money(oldSum)} → ${money(newSum)}`),
           node('p', 'p-warning', live ? `${live} 行将立即修改 Cardmarket 在售价格。` : listing ? '仅修改 Listing Studio 草稿价格。上架需在 Manabase 另行操作。' : '仅更新 Manabase 本地库存价格。',
-            sample ? ` 其中 ${sample} 行使用了低价样本、部分输入或备用价。` : ''));
+            sample ? ` 其中 ${sample} 行使用了低价样本、部分输入或备用价。` : '',
+            alerts ? ` ${alerts} 行有降价、价差或专属底价提醒。` : ''));
         if (live) {
           const confirm = check('我已核对这些实时在售价格，同意立即提交到 Cardmarket。', false, () => footer());
           confirm.firstElementChild.id = 'price-live-ack';
@@ -3322,11 +3970,16 @@
         box.append(node('div', 'p-grid',
           select('定价范围', scopes, scope, async v => { scope = v; await loadRows(); }),
           select('使用策略', choices, config.active, v => change(config, 'active', v)),
-          select('闪卡策略', [['', '与普通卡相同'], ...choices], config.foilRule, v => change(config, 'foilRule', v))));
+          select('闪卡策略', [['', '与普通卡相同'], ...choices], config.foilRule, v => change(config, 'foilRule', v)),
+          !priceFile ? select('竞品行情来源', [['manabase', 'Manabase 低价报价'], ['cardmarket', 'Cardmarket 商品页分页']],
+            config.marketSource, v => change(config, 'marketSource', v)) : null));
+        const direct = config.marketSource === 'cardmarket';
         const mode = priceFile ? `报价文件 · ${priceFile.byCard.size} 个版本 · ${new Date(priceFile.captured).toLocaleString()}` :
-          'Manabase 每个国家范围、语言和卡面最多返回 15 条低价挂单。百分位按匹配后的样本计算。';
-        box.append(node('div', 'p-toolbar p-spread', node('span', 'p-hint', mode),
-          check('跳过满 15 条、行情截断或漏项的样本', config.strictMarket, value => change(config, 'strictMarket', value))));
+          direct ? '逐页读取同版本标价，不含运费和结账附加税。无法核对完整性时跳过该项。' :
+            'Manabase 最多返回 15 条低价报价。满 15 条时跳过分位数和前 N% 均价，建议切换 Cardmarket 分页。';
+        box.append(node('div', 'p-toolbar p-spread', node('span', 'p-hint', mode), priceFile ? null : direct ?
+          check(`满 300 条时按国家或卖家类型分组（最多追加 ${CM_EXTRA_PAGES} 次）`, config.splitMarkets, value => change(config, 'splitMarkets', value)) :
+          check('按排名取价时也跳过满 15 条的样本', config.strictMarket, value => change(config, 'strictMarket', value))));
       }
       const summary = node('div', 'p-summary');
       summary.id = 'price-summary';
@@ -3341,7 +3994,7 @@
         toolbar.append(query);
         if (phase === 'results') {
           const filterControl = select('显示结果', [['all', '全部结果'], ['changed', '有差价'], ['lower', '降价'], ['higher', '涨价'],
-            ['floor', '触发底价'], ['skipped', '缺价或跳过'], ['limited', '样本 / 缺项 / 备用价'], ['saved', '已保存']],
+            ['floor', '触发底价'], ['review', '降价 / 价差 / 核对底价'], ['skipped', '缺价或跳过'], ['limited', '样本 / 缺项 / 备用价'], ['saved', '已保存']],
             filter, v => { tablePage = 0; filter = v; renderTable(); footer(); });
           toolbar.append(filterControl.lastElementChild);
         }
@@ -3372,9 +4025,26 @@
         tab.setAttribute('aria-pressed', String(tab.dataset.tab === view));
         tab.disabled = !!busyMode || phase === 'review';
       }
+      const previous = main.querySelector('.p-edit');
+      const editorTop = previous?.scrollTop;
+      const optionsTop = previous?.querySelector('.p-choices')?.scrollTop;
+      const prevSearch = previous?.querySelector('input[type=search]')?.value;
       main.replaceChildren();
       if (view === 'preview') previewEditor();
-      else if (view === 'rules' || view === 'competitors') library();
+      else if (view === 'rules' || view === 'competitors') {
+        library();
+        const editor = main.querySelector('.p-edit');
+        if (editor.dataset.entry === previous?.dataset.entry) {
+          editor.scrollTop = editorTop;
+          const inputSearch = editor.querySelector('input[type=search]');
+          if (prevSearch && inputSearch) {
+            inputSearch.value = prevSearch;
+            inputSearch.dispatchEvent(new Event('input'));
+          }
+          const options = editor.querySelector('.p-choices');
+          if (options && optionsTop) options.scrollTop = optionsTop;
+        }
+      }
       else if (view === 'floors') floorsEditor();
       else filesEditor();
       footer();
@@ -3513,7 +4183,7 @@
           entry.pending = false;
           // Live stock and incomplete comparisons always require an explicit selection.
           entry.selected = rowChanged(entry) && entry.item.source === 'draft' &&
-            !entry.result.partial && !entry.result.incomplete && !entry.result.fallback;
+            !entry.result.partial && !entry.result.incomplete && !entry.result.fallback && !needsReview(entry.result);
           if (visibleRows.has(entry)) renderRow(visibleRows.get(entry), entry);
           bar.value++;
         });
@@ -3596,6 +4266,8 @@
       phase = 'choose';
       entries = [];
       config = null;
+      chosen.rules = chosen.competitors = null;
+      librarySearch.rules = librarySearch.competitors = '';
       priceFile = null;
       batch = null;
       changedRows = dirty = false;
@@ -3615,7 +4287,7 @@
         const selected = root.querySelector('#ls-rows input[data-select]:checked');
         scope = listing ? (selected ? 'selected' : 'filtered') : 'page';
         try {
-          config = revision ? validate(JSON.parse(revision)) : pricingDefaults(api.game, meta);
+          config = revision ? loadProfile(JSON.parse(revision)) : pricingDefaults(api.game, meta);
         } catch (error) {
           if (!revision) throw error;
           // Never overwrite a damaged or incompatible profile just by opening the panel.

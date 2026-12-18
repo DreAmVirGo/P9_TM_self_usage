@@ -4,6 +4,12 @@ Versions are tracked separately for each userscript. Update checks use the `@ver
 
 ## 2026-12-18
 
+### P9 Manabase — 1.3.0
+
+- Read Cardmarket offers in a user-confirmed product tab. Verify filters and pagination, split capped results by country or seller type, and reject incomplete or overlapping groups. Skip percentiles and cheapest-share means on full 15-row Manabase samples.
+- Support PowerTools-style percentiles and zero-foil minimums, optional English and EX matching, distinct seller thresholds, self-exclusion and game-specific pricing profile bundles.
+- Flag large price drops, spread between comparison inputs and missing special rarity minimums. Export reference prices, ranks, sample counts and seller depth with the pricing review CSV.
+
 ### P9 Manabase — 1.2.0
 
 - Add **P9 Pricing** to Listing Studio and Stock. Build independent seller groups with exclusions, price by rank, percentile or the mean of the lowest offers, and combine two or more strategies and Cardmarket indicators with nested comparisons or ordered fallbacks.
