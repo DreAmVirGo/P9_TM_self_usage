@@ -2,7 +2,97 @@
 
 Versions are tracked separately for each userscript. Update checks use the `@version` in the userscript header.
 
+## 2026-12-18
+
+### P9 Manabase — 1.1.11
+
+- Bring upstream Pickstream, packing, shipping, tracking, collection notes and order export into this fork. Keep the script identity and point installation and updates to the fork.
+
+### P9 Royal Mail CSV Processor — 1.1.6
+
+- Merge the upstream Click & Drop address mapping checks and Manabase CSV support, retaining the fork's automatic update links.
+
+## 2026-12-15
+
+### P9 Manabase — 1.1.10
+
+- Export the street and optional extra address in the same fields as TCGPowerTools for both single-line and multi-line addresses.
+
+### P9 Royal Mail CSV Processor — 1.1.5 (upstream)
+
+- Check the Street and Extra mappings when submitting a Click & Drop order import. Pause the import if either source column is mapped incorrectly or left unmapped.
+
+## 2026-12-10
+
+### P9 Manabase — 1.1.9
+
+- Enable **Collection** on order details. Add a Manabase picking note to each card line in the order's Pick Group, skip existing `Collection` notes, and verify saved notes so interrupted batches can be retried.
+
+### P9 Manabase — 1.1.8
+
+- Hide the duplicate **Picking notes** badge whenever the order summary shows its issue count.
+- Add a configurable **Collection** button beside **Mark as shipped**. It is disabled pending a Manabase-only order note action.
+
+### P9 Manabase — 1.1.7
+
+- Add persistent Settings switches for each independent feature, including separate packing and shipping controls.
+
+### P9 Manabase — 1.1.6
+
+- Add **Unpacked** and **Packed** tabs to **Orders** using the browser's packed status for paid orders.
+
+### P9 Manabase — 1.1.5
+
+- Make the floating launcher draggable and remember its position across pages and tabs in the same browser.
+
+### P9 Manabase — 1.1.4
+
+- Add the existing Pick Group **Export CSV** action to the packing page, immediately before **Open Pickstream**.
+
+### P9 Manabase — 1.1.3
+
+- Show an aligned, fixed-width picking issue badge beside each order's shipping controls.
+
+### P9 Manabase — 1.1.2
+
+- Add order checkboxes and a **Selected** scope for **Pack Orders**, **Unpack Orders**, and **Ship Orders** on the packing page.
+- Add bulk unpacking to clear the browser-local packed status for eligible orders.
+
+### P9 Manabase — 1.1.1
+
+- Let **Mark Orders Shipped** include eligible unpacked orders and warn that confirming forces an irreversible shipment update on Cardmarket.
+
+### P9 Manabase — 1.1.0
+
+- Export Manabase picking notes and missing-card flags in the Pick Group CSV's `issues` column.
+- Show a quantity dot for each copy on the Pickstream **Pick** button.
+- Add row and batch packing and shipping controls, with browser-local packed status, issue-based bulk selection, and Cardmarket shipment verification.
+
+## 2026-12-05
+
+### P9 Manabase — 1.0.4
+
+- Add a default-on **Show box codes in Pickstream** setting that takes effect immediately and syncs across tabs.
+
+### P9 Manabase — 1.0.3
+
+- Display box codes from dot-delimited Pickstream comments as gold badges next to the card's language flag.
+
+### P9 Manabase — 1.0.2
+
+- Match the launcher, dialogs, controls, and status colours to Manabase's light and dark themes.
+
+### P9 Manabase — 1.0.1
+
+- Generate the Cardmarket relay address `shipment-{idOrder}@cardmarket.com` in the `temporaryEmail` export column for Click & Drop.
+
 ## 2026-12-04
+
+### P9 Manabase — 1.0.0
+
+- Add a bottom-right launcher for Royal Mail PDF tracking import and the Pick Group export setting.
+- Match label tracking by Cardmarket order number, preview changes, and verify each save through Manabase's tracking action.
+- Export the 19 source columns used by the Royal Mail CSV Processor and Click & Drop mapping, with PIDs based on group name and order position.
 
 ### P9 TCGPowerTools — 1.4.0
 

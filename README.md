@@ -10,9 +10,9 @@ Tampermonkey userscripts for P9's internal use. Each script lives in its own fol
 
 Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/tjx0726/P9_Tampermonkey). Install, homepage, and update URLs use this repository's `main` branch. Historical attribution and compatibility identities are retained.
 
-- To switch an installed upstream copy, open each of the two canonical install links here once and confirm the source change in Tampermonkey. Forking alone does not change an installed script's update source.
+- To switch an installed upstream copy, open the canonical install link for each script you use once and confirm the source change in Tampermonkey. Forking alone does not change an installed script's update source.
 - Keep the existing `@name` and `@namespace` for in-place upgrades and saved settings. The CSV script's historical namespace is an identity string, not a download or network endpoint.
-- Verify Royal Mail **1.1.5** and PowerTools **1.4.0**, with update/download URLs beginning `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/`. Update any manually overridden update source too, and keep only one enabled copy per plugin.
+- Verify Royal Mail **1.1.6**, Manabase **1.1.11** and PowerTools **1.4.0**, with update/download URLs beginning `https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/`. Update any manually overridden update source too, and keep only one enabled copy per plugin.
 - Upstream releases are not merged automatically. Merge upstream changes on a separate branch, review the diff, run tests, and verify fork-owned installation/update URLs before merging to `main` and increasing versions. Do not force-sync by discarding fork changes.
 - The two former directories are migration endpoints only, not new-install entry points; both lead to this fork's canonical plugin. Upstream installations require the manual source switch first. Publishing here cannot redirect them automatically.
 
@@ -21,8 +21,9 @@ Maintained by DreAmVirGo, based on [Tony's upstream project](https://github.com/
 
 | Script | Version | Purpose | Install | Documentation |
 | --- | --- | --- | --- | --- |
-| P9 Royal Mail CSV Processor | 1.1.5 | Process TCGPowerTools CSV export. | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
+| P9 Royal Mail CSV Processor | 1.1.6 | Process Manabase and TCGPowerTools CSV exports and check address mappings. | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) | [English](royal-mail-csv/README.md) · [中文](royal-mail-csv/README.zh-CN.md) |
 | P9 TCGPowerTools | 1.4.0 | Tracking import, configurable shipping column with name/speed sorting, stock cooldown control, native order refresh, and default-on legacy redirect protection; draggable launcher/version switch and restricted new-domain sidebar | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-tcgpowertools/p9-tcgpowertools.user.js) | [English](p9-tcgpowertools/README.md) · [中文](p9-tcgpowertools/README.zh-CN.md) |
+| P9 Manabase | 1.1.11 | Pickstream, packing and shipping, collection notes, Royal Mail tracking import, and Pick Group CSV export | [Install script](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/p9-manabase/p9-manabase.user.js) | [English](p9-manabase/README.md) · [中文](p9-manabase/README.zh-CN.md) |
 | ~~TCG PowerTools - Stay on Legacy App~~ (deprecated) | 1.2.4 migration | Replaced by P9 TCGPowerTools; existing installations migrate through updates | Disabled — deprecated | [English](tcgpowertools-block-redirect/README.md) · [中文](tcgpowertools-block-redirect/README.zh-CN.md) |
 <!-- readme-skill:end scripts -->
 
@@ -78,18 +79,25 @@ P9_TM_self_usage/
 │   ├── README.md
 │   ├── README.zh-CN.md
 │   └── tcgpowertools-royal-mail-tracking.user.js
-└── p9-tcgpowertools/
+├── p9-tcgpowertools/
+│   ├── README.md
+│   ├── README.zh-CN.md
+│   ├── p9-tcgpowertools.user.js
+│   ├── package.json
+│   └── test/
+│       ├── importer.test.cjs
+│       ├── refresh.test.cjs
+│       ├── navigation.test.cjs
+│       ├── shipping.test.cjs
+│       ├── pdf-sample.test.cjs
+│       └── tools.test.cjs
+└── p9-manabase/
     ├── README.md
     ├── README.zh-CN.md
-    ├── p9-tcgpowertools.user.js
+    ├── p9-manabase.user.js
     ├── package.json
     └── test/
-        ├── importer.test.cjs
-        ├── refresh.test.cjs
-        ├── navigation.test.cjs
-        ├── shipping.test.cjs
-        ├── pdf-sample.test.cjs
-        └── tools.test.cjs
+        └── workflow.test.cjs
 ```
 
 `orders.csv` contains fictional test data. Do not commit real orders, processed output, browser screenshots, or credentials to this public repository.

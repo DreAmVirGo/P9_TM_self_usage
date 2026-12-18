@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         P9 Royal Mail CSV Processor
 // @namespace    https://github.com/tjx0726/p9_cm_script
-// @version      1.1.5
-// @description  Process TCGPowerTools CSV exports for Royal Mail and download a processed copy.
+// @version      1.1.6
+// @description  Process Manabase and TCGPowerTools CSV exports and check address mappings before Click & Drop import.
 // @homepageURL  https://github.com/DreAmVirGo/P9_TM_self_usage/tree/main/royal-mail-csv
 // @updateURL    https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js
 // @downloadURL  https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js
@@ -209,15 +209,36 @@
     };
   }
 
+  function checkAddressMapping(form) {
+    const street = form.querySelector('th input[placeholder="shippingAddressStreet"]');
+    const extra = form.querySelector('th input[placeholder="shippingAddressExtra"]');
+    if (!street && !extra) return;
+    // Click & Drop renders the selected mapping beside its empty search input.
+    for (const [input, label] of [[street, 'Address line 1'], [extra, 'Address line 2']]) {
+      if (input && input.parentElement.innerText.trim() !== label) return { input, label };
+    }
+  }
+
   // A CommonJS entry point lets the shipping rules run under Node's built-in test runner.
   if (typeof document === 'undefined') {
-    if (typeof module !== 'undefined') module.exports = { parseCsv, stringifyCsv, processCsv };
+    if (typeof module !== 'undefined') module.exports = { parseCsv, stringifyCsv, processCsv, checkAddressMapping };
     return;
   }
   if (window.top !== window.self || location.origin !== 'https://business.parcel.royalmail.com') return;
 
   function mount() {
     if (document.getElementById('p9-royal-mail-csv')) return;
+    document.addEventListener('submit', (event) => {
+      if (!/^\/orders\/import\/?$/.test(location.pathname)) return;
+      const mismatch = checkAddressMapping(event.target);
+      if (!mismatch) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const { input, label } = mismatch;
+      input.scrollIntoView({ block: 'center', inline: 'center' });
+      window.alert(`Map ${input.placeholder} to Shipping address → ${label} before importing orders. Otherwise Click & Drop may omit part of the delivery address.`);
+      input.focus();
+    }, true);
     const host = document.createElement('div');
     host.id = 'p9-royal-mail-csv';
     for (const [property, value] of Object.entries({

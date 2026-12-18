@@ -3,7 +3,7 @@
 
 [English](README.md) · [中文](README.zh-CN.md)
 
-在 [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) 页面右下角添加 **Process CSV** 按钮，将 TCGPowerTools 导出的 CSV 在浏览器中处理并下载。当前版本为 **1.1.5**。脚本界面为英文。
+在 [Royal Mail Click & Drop](https://business.parcel.royalmail.com/) 页面右下角添加 **Process CSV** 按钮，将 Manabase 和 TCGPowerTools 导出的 CSV 在浏览器中处理并下载。当前版本为 **1.1.6**。脚本界面为英文。
 
 [安装脚本](https://raw.githubusercontent.com/DreAmVirGo/P9_TM_self_usage/main/royal-mail-csv/royal-mail-csv.user.js) · [脚本源码](royal-mail-csv.user.js) · [更新记录](../CHANGELOG.md) · [返回脚本目录](../README.md)
 <!-- readme-skill:end hero -->
@@ -46,6 +46,8 @@ CSV 在当前浏览器内处理；脚本不会上传客户数据、提交订单�
 | `dateBought` | 去掉时间后的原始日历日期 | `2026/12/03` | Order information → Date |
 | `new_reference` | Cardmarket 的 `idOrder`，以文本保留 | `001234` | Order information → Order reference |
 | `SKU` | `PID (articles)` | `A17 (20)` | Product information → Identifier (SKU) |
+
+在 Click & Drop 的 **Shipping address** 中，将 `shippingAddressStreet` 映射到必填的 **Address line 1**，将 `shippingAddressExtra` 映射到选填的 **Address line 2**。单行地址可将第二行留空。导入时，插件会检查这两个源字段的映射，发现漏选或选错会暂停导入并提示更正。
 
 将 **Date format** 设为 **YYYYMMDD**，并把 `dateBought` 映射到 **Date**。将 `new_reference` 映射到 **Order reference**，将 `SKU` 映射到 **Identifier (SKU)**。原始的 `PID`、`articles` 和 `idOrder` 列仍会保留。
 
@@ -98,5 +100,5 @@ npm run check
 npm test
 ```
 
-`test/rules.test.cjs` 包含 46 项回归测试，覆盖 CSV 解析、筛选、地址清理、服务映射、订单日期、独立 reference 与 SKU、缺失数据和重复处理等场景。`test/fixtures/orders.csv` 仅包含虚构订单。
+`test/rules.test.cjs` 包含 47 项回归测试，覆盖 CSV 解析、筛选、地址清理、服务映射、订单日期、独立 reference 与 SKU、缺失数据和重复处理等场景。`test/fixtures/orders.csv` 仅包含虚构订单。
 <!-- readme-skill:end development -->
